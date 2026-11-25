@@ -606,6 +606,52 @@ tr.row-alerta{background:#ffe8e8;border-left:3px solid var(--rojo);}
           </div>
           <div id="listaEstudiantes" class="students-grid"></div>
         </div>
+
+        <!-- Días especiales: feriados, semana de gestión, reuniones, jornadas virtuales (todos los grados) -->
+        <div class="card">
+          <div class="card-header"><span class="card-title">📅 Días Especiales</span></div>
+          <div style="font-size:12px;color:var(--texto-suave);margin-bottom:12px;">
+            Feriados, semana de gestión, reuniones docentes, jornadas virtuales, etc. Aplican a <strong>todos los grados</strong>: en esas fechas no se registra asistencia ni se marcan faltas.
+          </div>
+          <div class="form-group full"><label>Tipo</label>
+            <select id="dsTipo">
+              <option value="feriado">🎉 Feriado</option>
+              <option value="no_laborable">🚫 Día no laborable</option>
+              <option value="festividad">🎊 Festividad</option>
+              <option value="semana_gestion">🏖️ Semana de gestión (vacaciones)</option>
+              <option value="reunion_docentes">👥 Reunión de docentes</option>
+              <option value="virtual">💻 Jornada virtual (UGEL / DRELM)</option>
+            </select>
+          </div>
+          <div class="form-group full" style="margin-top:8px;"><label>Desde</label><input type="date" id="dsDesde"></div>
+          <div class="form-group full" style="margin-top:8px;"><label>Hasta (déjalo vacío si es un solo día)</label><input type="date" id="dsHasta"></div>
+          <div class="form-group full" style="margin-top:8px;"><label>Motivo (opcional)</label><input type="text" id="dsMotivo" placeholder="Ej: Señor de los Milagros"></div>
+          <button class="btn btn-primary" style="margin-top:12px;" onclick="guardarDiaEspecial()">💾 Guardar día especial</button>
+          <div id="dsLista" style="margin-top:14px;"></div>
+        </div>
+
+        <!-- FIX: nueva tarjeta exclusiva de administrador — corrige un día de asistencia
+             (falta -> presente/puntual) cuando el apoderado ya justificó la falta
+             directamente con la institución (llamada, de forma presencial, etc.),
+             sin pasar por el flujo de justificaciones del apoderado/tutor. -->
+        <div class="card">
+          <div class="card-header"><span class="card-title">✏️ Corregir Asistencia</span></div>
+          <div style="font-size:12px;color:var(--texto-suave);margin-bottom:12px;">
+            Úsalo cuando el apoderado ya justificó una falta pasada directamente con la institución (llamada, de forma presencial, etc.) y necesitas reflejar el cambio en el sistema.
+          </div>
+          <div class="form-group full"><label>Buscar estudiante</label><input type="text" id="corrBuscarNombre" placeholder="Escribe el nombre del estudiante..." oninput="corrBuscarEstudiante()"></div>
+          <div id="corrResBusqueda" style="margin:8px 0;"></div>
+          <div id="corrSeleccionado" style="display:none;background:var(--gris-bg);border:1.5px solid var(--borde);border-radius:10px;padding:12px;margin-top:6px;">
+            <div style="font-size:13px;font-weight:700;margin-bottom:10px;" id="corrEstudianteInfo"></div>
+            <div class="form-group" style="margin-bottom:10px;"><label>Fecha de la falta</label><input type="date" id="corrFecha" onchange="corrConsultarEstado()"></div>
+            <div id="corrEstadoActual" style="font-size:12px;margin-bottom:12px;"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-success btn-sm" onclick="corregirAsistencia('presente')">✅ Marcar Presente</button>
+              <button class="btn btn-sm" style="background:#fff3e0;color:#e67e22;border:1.5px solid #e67e22;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer;" onclick="corregirAsistencia('puntual')">⏰ Marcar Puntual</button>
+              <button class="btn btn-ghost btn-sm" onclick="corrCancelar()">Cancelar</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- ══ PANEL ASISTENCIA ══ -->
@@ -1329,7 +1375,6 @@ let chartDia = null;
 let chartGrado = null;
 let _estudiantesCache = [];
 let _asistenciaHoyCache = [];
-let _asistenciaHoyCacheFecha = null;
 let _reporteEstudiantes = [];
 let _reporteAsistencias = [];
 let _reporteJustifs = [];
@@ -1602,12 +1647,7 @@ async function fsQuery(col, ...conditions) {
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
 
-function getFecha() {
-  const f = new Date().toLocaleDateString('es-PE');
-  if (_asistenciaHoyCacheFecha !== null && _asistenciaHoyCacheFecha !== f) _asistenciaHoyCache = [];
-  _asistenciaHoyCacheFecha = f;
-  return f;
-}
+function getFecha() { return new Date().toLocaleDateString('es-PE'); }
 function actualizarFecha() {
   document.getElementById('topbarDate').textContent =
     new Date().toLocaleDateString('es-PE',{weekday:'short',year:'numeric',month:'short',day:'numeric'});
@@ -1630,7 +1670,7 @@ function irPanel(panel) {
   const mn = document.getElementById('mn_'+panel); if(mn) mn.classList.add('active');
   const tits = { admin:'Administración', asistencia:'Control de Asistencia', justificaciones:'Justificaciones', reportes:'Reportes y Estadísticas', padre:'Mi Hijo/a', refuerzo:'Refuerzo Escolar', incidencias:'Cuaderno de Incidencias', permisos:'Permisos al Baño', envivo:'📡 En Vivo' };
   document.getElementById('topbarTitle').textContent = tits[panel] || '';
-  if (panel==='admin') { renderEstudiantes(); renderListaUsuarios(); actualizarStats(); }
+  if (panel==='admin') { renderEstudiantes(); renderListaUsuarios(); actualizarStats(); renderDiasEspeciales(); }
   if (panel==='asistencia') { renderListaAsistencia(); cargarTablaAsistencia(); renderAlertas(); }
   if (panel==='justificaciones') { renderJustificaciones(); }
   if (panel==='reportes') { document.getElementById('tablaReporte').innerHTML='<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--texto-suave);">Selecciona los filtros y presiona 🔍 Buscar</td></tr>'; }
@@ -1668,6 +1708,9 @@ function finalizarSesion() {
 }
 async function finalizarYMarcarAusentes() {
   if (sesion?.rol !== 'admin' && sesion?.rol !== 'auxiliar') { notif('❌ Solo el admin o auxiliar puede marcar ausentes','error'); return; }
+  await cargarDiasEspeciales();
+  const _dsHoy = getDiaEspecial(getFecha());
+  if (_dsHoy) { notif('ℹ️ Hoy es '+_dsTextoAviso(_dsHoy)+': no se marcan ausentes','warning'); return; }
   if (!confirm('⚠️ ¿Seguro que deseas finalizar la sesión y marcar como ausentes a todos los estudiantes sin registro? Esta acción no se puede deshacer.')) return;
   finalizarSesion();
   notif('⏳ Marcando ausentes…','info');
@@ -2023,6 +2066,9 @@ body{font-family:Arial,sans-serif;background:white;padding:10px;}
 
 async function registrarAsistencia(qrData) {
   if (!ventanaActiva && sesion?.rol !== 'admin') { notif('⏰ Inicia la sesión primero (botón ▶)','error'); return false; }
+  if (!_diasEspecialesCargado) await cargarDiasEspeciales();
+  const _dsHoyQR = getDiaEspecial(getFecha());
+  if (_dsHoyQR) { notif('ℹ️ Hoy es '+_dsTextoAviso(_dsHoyQR)+': no se registra asistencia','warning'); return false; }
   try {
     // QR puede ser solo el id (nuevo formato) o JSON (formato antiguo)
     let estudianteId, nombre='', grado='', seccion='';
@@ -2267,8 +2313,174 @@ async function consultarPadre() {
   }
 }
 
+// ══ Días especiales (feriados, semana de gestión, reuniones, jornadas virtuales) ══
+// Colección 'diasEspeciales': { tipo, motivo, desdeISO, hastaISO, desde, hasta }. Aplica a TODOS los grados.
+const DS_TIPOS = {
+  feriado:          { icono:'🎉', nombre:'Feriado',                         corto:'Feriado' },
+  no_laborable:     { icono:'🚫', nombre:'Día no laborable',                corto:'No lab.' },
+  festividad:       { icono:'🎊', nombre:'Festividad',                      corto:'Fiesta' },
+  semana_gestion:   { icono:'🏖️', nombre:'Semana de gestión',               corto:'Gestión' },
+  reunion_docentes: { icono:'👥', nombre:'Reunión de docentes',             corto:'Reunión' },
+  virtual:          { icono:'💻', nombre:'Jornada virtual (UGEL/DRELM)',    corto:'Virtual' }
+};
+let _diasEspecialesCache = [];
+let _diasEspecialesCargado = false;
+async function cargarDiasEspeciales() {
+  // Sin caché de sessionStorage: son pocos documentos y conviene que un feriado nuevo se vea al instante.
+  try {
+    const snap = await FB.getDocs(FB.collection(FB.db, 'diasEspeciales'));
+    _diasEspecialesCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  } catch(e) { console.warn('No se pudo cargar diasEspeciales', e); }
+  _diasEspecialesCargado = true; // se intentó al menos una vez: el escáner no reintenta en cada lectura (no lo vuelve lento)
+  return _diasEspecialesCache;
+}
+function _fechaAISO(f) { const [d,m,y] = f.split('/'); return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+function _isoADMY(iso) { const [y,m,d] = iso.split('-'); return `${d}/${m}/${y}`; }
+function getDiaEspecial(fecha) {
+  // fecha en formato del sistema (d/m/yyyy). Devuelve el día especial que la cubre, o null.
+  if (!fecha) return null;
+  const iso = _fechaAISO(fecha);
+  return _diasEspecialesCache.find(x => x.desdeISO <= iso && iso <= x.hastaISO) || null;
+}
+function _dsTextoAviso(ds) {
+  const t = DS_TIPOS[ds.tipo] || { icono:'📅', nombre:'Día especial' };
+  return `${t.icono} ${t.nombre}${ds.motivo ? ' — '+ds.motivo : ''}`;
+}
+async function guardarDiaEspecial() {
+  if (sesion?.rol !== 'admin') { notif('❌ Solo el administrador puede registrar días especiales','error'); return; }
+  const tipo = document.getElementById('dsTipo').value;
+  const desdeISO = document.getElementById('dsDesde').value;
+  const hastaISO = document.getElementById('dsHasta').value || desdeISO;
+  const motivo = document.getElementById('dsMotivo').value.trim();
+  if (!desdeISO) { notif('❌ Selecciona la fecha (Desde)','error'); return; }
+  if (hastaISO < desdeISO) { notif('❌ "Hasta" no puede ser anterior a "Desde"','error'); return; }
+  try {
+    await fsAdd('diasEspeciales', { tipo, motivo, desdeISO, hastaISO, desde:_isoADMY(desdeISO), hasta:_isoADMY(hastaISO), creadoPor: sesion?.nombre||'', creadoEn: new Date().toISOString() });
+    await cargarDiasEspeciales();
+    document.getElementById('dsDesde').value=''; document.getElementById('dsHasta').value=''; document.getElementById('dsMotivo').value='';
+    renderDiasEspeciales();
+    notif('✅ Día especial guardado','success');
+  } catch(e) { console.error(e); notif('❌ No se pudo guardar (revisa los permisos de Firestore para la colección diasEspeciales)','error'); }
+}
+async function eliminarDiaEspecial(id) {
+  if (sesion?.rol !== 'admin') return;
+  if (!confirm('¿Quitar este día especial? Volverá a contar como día normal de asistencia.')) return;
+  try {
+    await FB.deleteDoc(FB.doc(FB.db, 'diasEspeciales', id));
+    await cargarDiasEspeciales();
+    renderDiasEspeciales();
+    notif('🗑️ Día especial eliminado','info');
+  } catch(e) { notif('❌ No se pudo eliminar','error'); }
+}
+async function renderDiasEspeciales() {
+  const c = document.getElementById('dsLista'); if (!c) return;
+  await cargarDiasEspeciales();
+  const lista = [..._diasEspecialesCache].sort((a,b) => (b.desdeISO||'').localeCompare(a.desdeISO||'')).slice(0,30);
+  if (!lista.length) { c.innerHTML = '<div style="font-size:12px;color:var(--texto-suave);">Aún no hay días especiales registrados.</div>'; return; }
+  c.innerHTML = lista.map(x => {
+    const t = DS_TIPOS[x.tipo] || { icono:'📅', nombre:'Día especial' };
+    const rango = x.desdeISO === x.hastaISO ? _isoADMY(x.desdeISO) : `${_isoADMY(x.desdeISO)} al ${_isoADMY(x.hastaISO)}`;
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:8px;margin-bottom:5px;background:var(--gris-bg);border:1px solid var(--borde);">
+      <div><div style="font-size:12px;font-weight:700;">${t.icono} ${t.nombre}${x.motivo?' — '+x.motivo:''}</div><div style="font-size:11px;color:var(--texto-suave);">${rango}</div></div>
+      <button class="btn btn-ghost btn-sm" onclick="eliminarDiaEspecial('${x.id}')">🗑️</button>
+    </div>`;
+  }).join('');
+}
+
+// ══ FIX: Corrección manual de asistencia (solo admin) ══
+// Permite cambiar el estado de un día ya pasado de "ausente" a "presente" o "puntual"
+// cuando el apoderado justificó la falta directamente con la institución (llamada,
+// de forma presencial, etc.), sin necesidad de pasar por el flujo de justificaciones
+// del apoderado/tutor.
+let corrEstudianteSel = null;
+let _corrResultados = [];
+
+async function corrBuscarEstudiante() {
+  const q = document.getElementById('corrBuscarNombre').value.trim().toLowerCase();
+  const c = document.getElementById('corrResBusqueda');
+  if (q.length < 2) { c.innerHTML=''; _corrResultados=[]; return; }
+  let lista = _estudiantesCache.length ? _estudiantesCache : await fsGetAll('estudiantes');
+  _corrResultados = lista.filter(e=>e.nombre.toLowerCase().includes(q)).slice(0,8);
+  c.innerHTML = _corrResultados.map((e,idx)=>`
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;margin-bottom:5px;background:var(--gris-bg);border:1px solid var(--borde);cursor:pointer;" onclick="corrSeleccionarEstudiante(${idx})">
+      <div><div style="font-size:12px;font-weight:700;">${e.nombre}</div><div style="font-size:10px;color:var(--texto-suave);">${e.grado} — Sección ${e.seccion}</div></div>
+      <span style="font-size:11px;color:var(--texto-suave);">Seleccionar ›</span>
+    </div>`).join('') || '<div style="padding:8px;font-size:12px;color:var(--texto-suave);">Sin resultados</div>';
+}
+
+function corrSeleccionarEstudiante(idx) {
+  corrEstudianteSel = _corrResultados[idx];
+  if (!corrEstudianteSel) return;
+  document.getElementById('corrEstudianteInfo').textContent = `${corrEstudianteSel.nombre} — ${corrEstudianteSel.grado} "${corrEstudianteSel.seccion}"`;
+  document.getElementById('corrResBusqueda').innerHTML='';
+  document.getElementById('corrBuscarNombre').value='';
+  document.getElementById('corrSeleccionado').style.display='block';
+  document.getElementById('corrFecha').max = new Date().toISOString().slice(0,10);
+  document.getElementById('corrFecha').value = '';
+  document.getElementById('corrEstadoActual').innerHTML = '';
+}
+
+function corrCancelar() {
+  corrEstudianteSel = null;
+  document.getElementById('corrSeleccionado').style.display='none';
+}
+
+function _fechaInputAFormatoSistema(valorInputDate) {
+  // El <input type="date"> entrega yyyy-mm-dd; el sistema guarda fechas como
+  // dd/mm/yyyy (mismo formato que toLocaleDateString('es-PE') usado en todo el resto).
+  // OJO: el sistema guarda las fechas SIN ceros a la izquierda (ej. "6/1/2026"), igual que
+  // toLocaleDateString('es-PE'). Con ceros ("06/01/2026") no encontraría los registros.
+  const [y,m,d] = valorInputDate.split('-');
+  return `${parseInt(d,10)}/${parseInt(m,10)}/${y}`;
+}
+
+async function corrConsultarEstado() {
+  const val = document.getElementById('corrFecha').value;
+  const cont = document.getElementById('corrEstadoActual');
+  if (!corrEstudianteSel || !val) { cont.innerHTML=''; return; }
+  const fecha = _fechaInputAFormatoSistema(val);
+  cont.innerHTML = 'Consultando…';
+  const r = await fsQuery('asistencia', FB.where('estudianteId','==',corrEstudianteSel.id), FB.where('fecha','==',fecha));
+  if (!r.length) { cont.innerHTML = `<span style="color:var(--texto-suave);">Sin registro de asistencia ese día (${fecha}).</span>`; return; }
+  const est = r[0].estado;
+  const label = {presente:'✅ Presente', puntual:'✅ Puntual', tardanza:'⏰ Tardanza', ausente:'❌ Ausente', justificado:'📄 Justificado'}[est] || est;
+  cont.innerHTML = `Estado actual el ${fecha}: <strong>${label}</strong>`;
+}
+
+async function corregirAsistencia(nuevoEstado) {
+  if (!corrEstudianteSel) { notif('❌ Selecciona un estudiante primero','error'); return; }
+  const val = document.getElementById('corrFecha').value;
+  if (!val) { notif('❌ Selecciona la fecha de la falta','error'); return; }
+  const fecha = _fechaInputAFormatoSistema(val);
+  const [d,m,y] = fecha.split('/');
+  const fechaDate = new Date(parseInt(y),parseInt(m)-1,parseInt(d));
+  const hoyDate = new Date(); hoyDate.setHours(0,0,0,0);
+  if (fechaDate > hoyDate) { notif('❌ No puedes corregir una fecha futura','error'); return; }
+  const label = nuevoEstado==='presente' ? 'PRESENTE' : 'PUNTUAL';
+  if (!confirm(`¿Confirma marcar a ${corrEstudianteSel.nombre} como ${label} el ${fecha}, porque el apoderado ya justificó la falta directamente con la institución?`)) return;
+  try {
+    const r = await fsQuery('asistencia', FB.where('estudianteId','==',corrEstudianteSel.id), FB.where('fecha','==',fecha));
+    const datosCorreccion = { estado: nuevoEstado, corregidoPor: sesion?.nombre||'', corregidoEn: new Date().toISOString(), motivoCorreccion: 'El apoderado justificó la falta directamente con la institución' };
+    if (r.length) {
+      await fsUpdate('asistencia', r[0].id, datosCorreccion);
+    } else {
+      await fsAdd('asistencia', { estudianteId: corrEstudianteSel.id, nombre: corrEstudianteSel.nombre, grado: corrEstudianteSel.grado, seccion: corrEstudianteSel.seccion, fecha, hora:'', ...datosCorreccion });
+    }
+    _fsCacheInvalidar('asistencia');
+    // Limpiar caché del padre para que vea el cambio en su próxima consulta
+    Object.keys(sessionStorage).filter(k=>k.startsWith('padre_')).forEach(k=>sessionStorage.removeItem(k));
+    notif(`✅ ${corrEstudianteSel.nombre} corregido a ${label} el ${fecha}`,'success');
+    corrConsultarEstado();
+    actualizarStats();
+  } catch(e) {
+    notif('❌ Error al corregir la asistencia','error');
+  }
+}
+
 async function renderHijosInfo(hijos) {
   const fecha=getFecha();
+  await cargarDiasEspeciales();
+  const dsHoy=getDiaEspecial(fecha);
   // Calcular días de la semana actual Lun-Vie
   const hoy=new Date();
   const diasSemana=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
@@ -2359,7 +2571,10 @@ async function renderHijosInfo(hijos) {
     const justifHoy=justifs.find(j=>j.estudianteId===h.id&&j.fecha===fecha);
     let estadoHtml='',botones='';
     const asistHoy=asistSemana.find(a=>a.estudianteId===h.id&&a.fecha===fecha);
-    if(pres){
+    if(dsHoy && !pres && !tardeReg){
+      const _t=DS_TIPOS[dsHoy.tipo]||{icono:'📅',nombre:'Día especial'};
+      estadoHtml=`<div style="background:#ede7f6;border:2px solid #7e57c2;border-radius:10px;padding:12px;text-align:center;"><div style="font-size:1.4em;margin-bottom:4px;">${_t.icono}</div><div style="font-weight:700;color:#4527a0;font-size:13px;">${_t.nombre}</div>${dsHoy.motivo?`<div style="font-size:11px;color:#4527a0;margin-top:3px;">${dsHoy.motivo}</div>`:''}<div style="font-size:11px;color:#4527a0;margin-top:3px;">Hoy no hay registro de asistencia</div></div>`;
+    }else if(pres){
       estadoHtml='<span class="badge badge-green" style="font-size:12px;padding:5px 14px;">✅ ASISTIÓ hoy</span>'+(asistHoy?.hora?`<div style="font-size:11px;color:#555;margin-top:6px;text-align:center;">🕐 Ingresó a las ${asistHoy.hora}</div>`:'')+( asistHoy?.justificadoPor?'<div style="font-size:11px;color:#777;margin-top:6px;text-align:center;">📋 Asistió — registrado manualmente (no presentó QR)</div>':'');
     }else if(tardeReg){
       estadoHtml=`<div style="background:#fef9ec;border:2px solid #e67e22;border-radius:10px;padding:12px;text-align:center;"><div style="font-size:1.6em;margin-bottom:4px;">⏰</div><div style="font-weight:700;color:#784212;font-size:14px;">LLEGÓ TARDE</div>${horaReg?`<div style="font-size:11px;color:#784212;margin-top:3px;">🕐 Ingresó a las ${horaReg}</div>`:''}</div>`;
@@ -2389,10 +2604,12 @@ async function renderHijosInfo(hijos) {
       const numDia=d.getDate();
       const est=asistMap[f];
       const esFuturo=d>hoy&&f!==fecha;
-      if(est&&est!=='ausente') asist2++; else if(est==='ausente') falt2++; if(est==='tardanza') tard2++;
+      const dsDia=getDiaEspecial(f);
+      if(!dsDia){ if(est&&est!=='ausente') asist2++; else if(est==='ausente') falt2++; if(est==='tardanza') tard2++; }
       const esHoy=f===fecha;
       let bg='#f0f2f5',txtColor='#bbb',icono='',borderColor='transparent',sombra='';
-      if(esFuturo){bg='#f8f9fa';txtColor='#ccc';icono='';}
+      if(dsDia){bg='#7e57c2';txtColor='#fff';icono=(DS_TIPOS[dsDia.tipo]||{}).icono||'📅';}
+      else if(esFuturo){bg='#f8f9fa';txtColor='#ccc';icono='';}
       else if(est==='puntual'||est==='presente'||est==='justificado'){bg='#00C853';txtColor='#fff';icono='✓';sombra='0 4px 12px rgba(0,200,83,.4)';}
       else if(est==='tardanza'){bg='#FF6D00';txtColor='#fff';icono='⏰';sombra='0 4px 12px rgba(255,109,0,.4)';}
       else if(est==='ausente'){bg='#D50000';txtColor='#fff';icono='✗';sombra='0 4px 12px rgba(213,0,0,.4)';}
@@ -2433,7 +2650,9 @@ async function renderHijosInfo(hijos) {
             const d2=new Date(parseInt(partes[2]),parseInt(partes[1])-1,parseInt(partes[0]),12,0,0);
             const esFut=d2>hoy&&f!==fecha;
             let dot='#e0e0e0',label='—';
-            if(!esFut&&(est==='puntual'||est==='presente'||est==='justificado')){dot='#00C853';label='Asistió';}
+            const dsDia=getDiaEspecial(f);
+            if(dsDia){dot='#7e57c2';label=(DS_TIPOS[dsDia.tipo]||{}).corto||'Especial';}
+            else if(!esFut&&(est==='puntual'||est==='presente'||est==='justificado')){dot='#00C853';label='Asistió';}
             else if(!esFut&&est==='tardanza'){dot='#FF6D00';label='Tarde';}
             else if(!esFut&&est==='ausente'){dot='#D50000';label='Faltó';}
             else if(esFut){dot='#e0e0e0';label='...';}
@@ -2561,7 +2780,8 @@ async function renderHijosInfo(hijos) {
       const partes=f.split('/');
       const dFecha=new Date(parseInt(partes[2]),parseInt(partes[1])-1,parseInt(partes[0]),12,0,0);
       if(dFecha>hoy) return false; // día futuro de la semana, no aplica todavía
-      if(asistMap[f]!=='ausente') return false; // solo si ese día quedó como ausente
+      if(asistMap[f]!=='ausente') return false;
+      if(getDiaEspecial(f)) return false; // día especial: no hay nada que justificar // solo si ese día quedó como ausente
       const yaJustif=justifs.find(j=>j.estudianteId===h.id&&j.fecha===f);
       return !yaJustif; // si ya hay justificación (pendiente/aprobada/rechazada), no repetir el botón
     });
@@ -3538,7 +3758,7 @@ async function procesarManual() {
   const fecha=getFecha();
   const asist=_asistenciaHoyCache?.length?_asistenciaHoyCache:await fsQuery('asistencia',FB.where('fecha','==',fecha));
   if(!_asistenciaHoyCache?.length) _asistenciaHoyCache=asist;
-  const presSet=new Set(asist.filter(a=>a.estado!=='ausente'&&a.fecha===fecha).map(a=>a.estudianteId));
+  const presSet=new Set(asist.filter(a=>a.estado!=='ausente').map(a=>a.estudianteId));
   c.innerHTML=found.slice(0,8).map(e=>{
     const pres=presSet.has(e.id);
     const qrStr=JSON.stringify({id:e.id,nombre:e.nombre,grado:e.grado,seccion:e.seccion}).replace(/'/g,"\\'");
