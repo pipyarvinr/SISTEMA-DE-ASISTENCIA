@@ -1019,6 +1019,19 @@ tr.row-alerta{background:#ffe8e8;border-left:3px solid var(--rojo);}
           .dz-alert .m{font-size:12.5px;color:var(--c);font-weight:700;margin-top:2px;}
           .dz-sec{font-size:11px;font-weight:800;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.6px;margin:18px 0 10px;}
           .dz-yr{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+          .dz-cuenta{display:flex;gap:14px;align-items:center;background:var(--cbg);border:1.5px solid color-mix(in srgb,var(--c) 30%,transparent);border-radius:14px;padding:12px 14px;}
+          .dz-cuenta-n{width:64px;height:64px;border-radius:16px;background:var(--c);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 6px 14px color-mix(in srgb,var(--c) 35%,transparent);}
+          .dz-cuenta-n b{font-size:26px;line-height:1;font-weight:800;}
+          .dz-cuenta-n span{font-size:10px;font-weight:700;text-transform:uppercase;opacity:.9;margin-top:2px;}
+          .dz-cuenta-t{font-weight:800;font-size:14px;color:var(--c);}
+          .dz-cuenta-t::first-letter{text-transform:uppercase;}
+          .dz-cuenta-s{font-size:12px;color:#5b5470;margin-top:2px;}
+          .dz-cuenta-bar{height:7px;border-radius:99px;background:color-mix(in srgb,var(--c) 15%,#fff);margin-top:8px;overflow:hidden;}
+          .dz-cuenta-bar i{display:block;height:100%;background:var(--c);border-radius:99px;}
+          .dz-cuenta.cmp{padding:10px 12px;}
+          .dz-cuenta.cmp .dz-cuenta-n{width:52px;height:52px;border-radius:13px;}
+          .dz-cuenta.cmp .dz-cuenta-n b{font-size:21px;}
+          .dz-cuenta.cmp .dz-cuenta-t{font-size:13px;}
           @media (max-width:768px){ .dz-bar{bottom:calc(72px + env(safe-area-inset-bottom,0px));} }
           @media (max-width:640px){
             .dz-hero{padding:18px;border-radius:16px;} .dz-hero h2{font-size:17px;} .dz-badge-dec{margin-left:0;}
@@ -4308,8 +4321,11 @@ const DISC_BIMESTRES = [
   { n: 3, desde: '07-27', hasta: '10-11' },
   { n: 4, desde: '10-12', hasta: '12-31' },
 ];
-// Máximo de días de una suspensión según el DS 021-2026-MINEDU (num. 8.3.2)
-const DISC_MAX_DIAS_SUSPENSION = 3;
+// Máximo de días hábiles de una suspensión. El DS 021-2026-MINEDU (num. 8.3.2)
+// fija hasta 3 días hábiles; la IE lo amplía a 5 según su Reglamento Interno.
+const DISC_MAX_DIAS_SUSPENSION = 5;
+// Tipos de "días especiales" en los que no hay clases: no cuentan como día de suspensión
+const DISC_DIAS_SIN_CLASES = ['feriado', 'no_laborable', 'festividad', 'semana_gestion', 'reunion_docentes'];
 
 const DISC_NIVELES = {
   leve:      { label: 'Falta leve',      plural: 'Faltas leves',      corto: 'Leve',      color: '#B7791F', bg: '#FFF8E6', icono: '🟡', orden: 1, sub: 'Atención docente' },
@@ -4422,14 +4438,92 @@ function _dzMedidasTxt(f) { return (f.medidas || []).map(m => (DISC_MEDIDAS.find
 function _dzDecisionTxt(f) {
   if (!f.decisionTipo) return '';
   const d = (DISC_DECISIONES.find(x => x.c === f.decisionTipo) || {}).t || f.decisionTipo;
-  if (f.decisionTipo === 'suspension') return `${d} de ${f.suspensionDias} día(s) hábil(es)${f.suspensionDesde ? ' desde el ' + _discIsoADMY(f.suspensionDesde) : ''}`;
+  if (f.decisionTipo === 'suspension') {
+    const c = dzCuentaSuspension(f);
+    return `${d} de ${f.suspensionDias} día(s) hábil(es)${c ? ` del ${_discIsoADMY(c.inicio)} al ${_discIsoADMY(c.fin)} · regresa el ${_discIsoADMY(c.regreso)}` : ''}`;
+  }
   return d;
+}
+
+// ── Suspensiones: calendario y cuenta regresiva ──────────────────
+function _dzISOaDate(iso) { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); }
+function _dzDateAISO(dt) { return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'); }
+function _dzSumarDias(iso, n) { const d = _dzISOaDate(iso); d.setDate(d.getDate() + n); return _dzDateAISO(d); }
+function _dzEsHabil(iso) {
+  const dw = _dzISOaDate(iso).getDay();
+  if (dw === 0 || dw === 6) return false;
+  const ds = (typeof _diasEspecialesCache !== 'undefined' ? _diasEspecialesCache : []).find(x => x.desdeISO <= iso && iso <= x.hastaISO);
+  return !(ds && DISC_DIAS_SIN_CLASES.includes(ds.tipo));
+}
+function _dzSiguienteHabil(iso) { let d = iso, g = 0; while (!_dzEsHabil(d) && g++ < 90) d = _dzSumarDias(d, 1); return d; }
+function _dzFechaLarga(iso) { return _dzISOaDate(iso).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' }); }
+function _dzFechaCorta(iso) { return _dzISOaDate(iso).toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'short' }); }
+
+// Días hábiles de la suspensión (sin fines de semana ni feriados) y fecha de regreso
+function dzCalcularSuspension(desdeISO, dias) {
+  const fechas = [];
+  let d = _dzSiguienteHabil(desdeISO);
+  while (fechas.length < dias) { fechas.push(d); d = _dzSiguienteHabil(_dzSumarDias(d, 1)); }
+  return { fechas, inicio: fechas[0], fin: fechas[fechas.length - 1], regreso: d };
+}
+
+// Estado de una suspensión registrada, a la fecha de hoy
+function dzCuentaSuspension(f) {
+  if (f.decisionTipo !== 'suspension' || !f.suspensionDesde) return null;
+  const cal = (f.suspensionFechas && f.suspensionRegreso)
+    ? { fechas: f.suspensionFechas, inicio: f.suspensionFechas[0], fin: f.suspensionFechas[f.suspensionFechas.length - 1], regreso: f.suspensionRegreso }
+    : dzCalcularSuspension(f.suspensionDesde, +f.suspensionDias || 1);
+  const hoy = _discISOHoy();
+  const dias = Math.round((_dzISOaDate(cal.regreso) - _dzISOaDate(hoy)) / 86400000);
+  let estado = 'cumplida';
+  if (hoy < cal.inicio) estado = 'programada';
+  else if (hoy < cal.regreso) estado = 'en_curso';
+  return {
+    ...cal, estado, diasParaRegresar: dias,
+    total: cal.fechas.length,
+    diaActual: cal.fechas.filter(x => x <= hoy).length,
+    habilesRestantes: cal.fechas.filter(x => x >= hoy).length,
+  };
+}
+function dzTextoRegreso(c) {
+  if (!c) return '';
+  if (c.estado === 'cumplida') return `Suspensión cumplida · regresó el ${_dzFechaLarga(c.regreso)}`;
+  const cuando = c.diasParaRegresar === 1 ? 'mañana' : `en ${c.diasParaRegresar} días`;
+  if (c.estado === 'programada') return `Inicia el ${_dzFechaLarga(c.inicio)} · regresa ${cuando} (${_dzFechaLarga(c.regreso)})`;
+  return `Regresa ${cuando}: ${_dzFechaLarga(c.regreso)}`;
+}
+// Tarjeta visual con la cuenta regresiva
+function dzHtmlCuenta(c, compacto) {
+  if (!c) return '';
+  const pct = c.estado === 'cumplida' ? 100 : c.estado === 'programada' ? 0 : Math.round(((c.diaActual - 1) / c.total) * 100 + (100 / c.total) / 2);
+  const col = c.estado === 'cumplida' ? '#2F855A' : DISC_SUS.color;
+  const bg = c.estado === 'cumplida' ? '#F0FFF4' : DISC_SUS.bg;
+  const num = c.estado === 'cumplida' ? '✓' : c.diasParaRegresar;
+  const sub = c.estado === 'cumplida' ? 'cumplida' : (c.diasParaRegresar === 1 ? 'día' : 'días');
+  const lineaEstado = c.estado === 'en_curso' ? `Día ${c.diaActual} de ${c.total} de suspensión`
+    : c.estado === 'programada' ? `Suspensión programada · ${c.total} día(s) hábil(es)` : `${c.total} día(s) hábil(es) cumplidos`;
+  return `<div class="dz-cuenta ${compacto ? 'cmp' : ''}" style="${_dzVars(col, bg)}">
+    <div class="dz-cuenta-n"><b>${num}</b><span>${sub}</span></div>
+    <div style="flex:1;min-width:0;">
+      <div class="dz-cuenta-t">${c.estado === 'cumplida' ? '✅' : '⏳'} ${dzTextoRegreso(c)}</div>
+      <div class="dz-cuenta-s">${lineaEstado} · del ${_dzFechaCorta(c.inicio)} al ${_dzFechaCorta(c.fin)}</div>
+      <div class="dz-cuenta-bar"><i style="width:${pct}%"></i></div>
+    </div>
+  </div>`;
+}
+// Suspensión vigente o programada de un estudiante (la más próxima a terminar)
+function dzSuspensionActiva(faltas) {
+  return (faltas || []).map(dzCuentaSuspension).filter(c => c && c.estado !== 'cumplida')
+    .sort((a, b) => a.regreso.localeCompare(b.regreso))[0] || null;
 }
 
 // ── Carga del panel y pestañas ───────────────────────────────────
 async function incCargarPanel() {
   if (!_estudiantesCache.length) {
     try { _estudiantesCache = await fsGetAll('estudiantes'); } catch (e) {}
+  }
+  if (typeof _diasEspecialesCargado !== 'undefined' && !_diasEspecialesCargado) {
+    try { await cargarDiasEspeciales(); } catch (e) {}
   }
   if (_dzTab === 'direccion' && !_discPuedeEditar()) _dzTab = 'registrar';
   await dzIrTab(_dzTab);
@@ -4636,6 +4730,7 @@ async function discCalcularEstado(estudianteId, fechaISO, faltasPrevias) {
     gravesAnio: faltas.filter(f => f.nivel === 'grave').length,
     muyGravesAnio: faltas.filter(f => f.nivel === 'muy_grave').length,
     levesBim: faltas.filter(f => f.nivel === 'leve' && f.bimestre === bim).length,
+    suspensionActiva: dzSuspensionActiva(todas),
   };
 }
 
@@ -4684,6 +4779,7 @@ async function discActualizarEstado() {
       </div>
       <button class="dz-btn dz-btn-l" onclick="discLimpiarEstudiante()">Cambiar</button>
     </div>
+    ${s.suspensionActiva ? `<div style="margin-top:12px;">${dzHtmlCuenta(s.suspensionActiva, true)}</div>` : ''}
     ${av.length ? `<div class="dz-note">${av.map(([N, t]) => `<div style="${_dzVars(N.color, N.bg)}">${t}</div>`).join('')}</div>` : ''}`;
 }
 function discLimpiarEstudiante() {
@@ -4913,6 +5009,7 @@ function dzRenderExpediente() {
         ${stat(cuenta('muy_grave'), 'Faltas muy graves', DISC_NIVELES.muy_grave.color, DISC_NIVELES.muy_grave.bg)}
         ${stat(sus.length, 'Suspensiones', DISC_SUS.color, DISC_SUS.bg, `${dias} día(s) en total`)}
       </div>
+      ${_dzExp.estadoAnio?.suspensionActiva ? `<div style="margin-top:14px;">${dzHtmlCuenta(_dzExp.estadoAnio.suspensionActiva)}</div>` : ''}
       ${av.length ? `<div class="dz-note">${av.map(([N, t]) => `<div style="${_dzVars(N.color, N.bg)}">${t}</div>`).join('')}</div>` : ''}
     </div>
     ${lista.length ? `<div class="dz-card"><div class="dz-step" style="margin-bottom:10px;"><div class="dz-step-n">📋</div><div><div class="dz-step-t">Historial</div><div class="dz-step-s">Del más reciente al más antiguo</div></div></div>
@@ -4940,6 +5037,7 @@ function dzHtmlFalta(f) {
     </div>
     <div class="dz-tl-f">${(f.codigos || []).map(c => `<div>${_discTexto(c)}${c === 'L8' && f.otroTexto ? ' — <i>' + f.otroTexto + '</i>' : ''}</div>`).join('')}</div>
     <div class="dz-tl-x"><b>Hechos:</b> ${f.hechos || ''}${f.descargo ? `<br><b>Descargo:</b> ${f.descargo}` : ''}${med ? `<br><b>Medida:</b> ${med}` : ''}</div>
+    ${f.decisionTipo === 'suspension' ? `<div style="margin-top:8px;">${dzHtmlCuenta(dzCuentaSuspension(f), true)}</div>` : ''}
     ${dec || f.atendidoPor ? `<div class="dz-dec ${f.decisionTipo === 'suspension' ? 'sus' : ''}">🏛️ <b>Dirección:</b> ${dec}${f.atendidoNota ? (dec ? ' — ' : '') + f.atendidoNota : ''}${f.atendidoPor ? ` <span style="opacity:.75;">(${f.atendidoPor})</span>` : ''}</div>` : ''}
     <div class="dz-act">
       <button class="dz-btn dz-btn-l" onclick="discImprimir('${f.id}')">🖨 Boleta</button>
@@ -4968,7 +5066,8 @@ function discDecision(id) {
       <span class="dz-lbl" style="color:${DISC_SUS.color};">Días de suspensión (máx. ${DISC_MAX_DIAS_SUSPENSION} días hábiles)</span>
       <div class="dz-pills" id="dzDecDias" style="margin-bottom:10px;"></div>
       <span class="dz-lbl" style="color:${DISC_SUS.color};">Desde</span>
-      <input type="date" id="dzDecDesde" class="dz-input" value="${f.suspensionDesde || _discISOHoy()}">
+      <input type="date" id="dzDecDesde" class="dz-input" value="${f.suspensionDesde || _discISOHoy()}" onchange="dzRenderDecision()">
+      <div id="dzDecPrev" style="margin-top:10px;"></div>
     </div>
     <span class="dz-lbl">Observación / acuerdos</span>
     <textarea id="dzDecNota" rows="3" class="dz-input" placeholder="Ej.: reunión con la madre, compromiso firmado, acompañamiento psicológico…">${f.atendidoNota || ''}</textarea>
@@ -4984,6 +5083,15 @@ function dzRenderDecision() {
   const dd = [];
   for (let i = 1; i <= DISC_MAX_DIAS_SUSPENSION; i++) dd.push(`<button class="dz-pill ${_dzDec.dias === i ? 'on' : ''}" onclick="_dzDec.dias=${i};dzRenderDecision()">${i} día${i > 1 ? 's' : ''}</button>`);
   document.getElementById('dzDecDias').innerHTML = dd.join('');
+  const prev = document.getElementById('dzDecPrev');
+  if (prev && _dzDec.tipo === 'suspension') {
+    const desde = document.getElementById('dzDecDesde').value || _discISOHoy();
+    const c = dzCalcularSuspension(desde, _dzDec.dias);
+    prev.innerHTML = `<div style="background:#fff;border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.6;color:#3b2a6b;">
+      📅 <b>Días de suspensión:</b> ${c.fechas.map(_dzFechaCorta).join(', ')}<br>
+      🏫 <b>Regresa a clases:</b> ${_dzFechaLarga(c.regreso)}
+      ${c.fechas.length && c.inicio !== desde ? '<br><span style="opacity:.75;">La fecha elegida no tiene clases; empieza el siguiente día hábil.</span>' : ''}</div>`;
+  }
 }
 async function discGuardarDecision() {
   if (!_dzDec?.tipo) { notif('⚠️ Elige la medida decidida', 'warning'); return; }
@@ -4995,7 +5103,11 @@ async function discGuardarDecision() {
     await fsUpdate('faltas', _dzDec.id, {
       decisionTipo: _dzDec.tipo,
       suspensionDias: esSus ? _dzDec.dias : null,
-      suspensionDesde: esSus ? (document.getElementById('dzDecDesde').value || _discISOHoy()) : null,
+      ...(() => {
+        if (!esSus) return { suspensionDesde: null, suspensionHasta: null, suspensionRegreso: null, suspensionFechas: null };
+        const c = dzCalcularSuspension(document.getElementById('dzDecDesde').value || _discISOHoy(), _dzDec.dias);
+        return { suspensionDesde: c.inicio, suspensionHasta: c.fin, suspensionRegreso: c.regreso, suspensionFechas: c.fechas };
+      })(),
       atendidoNota: document.getElementById('dzDecNota').value.trim(),
       atendidoPor: sesion?.nombre || 'Dirección',
       atendidoEn: new Date().toISOString(),
@@ -5098,7 +5210,19 @@ function dzRenderDireccion() {
         <button class="dz-btn dz-btn-b" onclick="discDecision('${f.id}')">🏛️ Decidir</button>
         <button class="dz-btn dz-btn-l" onclick="dzIrExpediente('${f.estudianteId}')">Ver expediente</button>
       </div></div>`;
+  const suspendidos = F.filter(f => f.decisionTipo === 'suspension').map(f => ({ f, c: dzCuentaSuspension(f) }))
+    .filter(x => x.c && x.c.estado !== 'cumplida').sort((a, b) => a.c.regreso.localeCompare(b.c.regreso));
   v.innerHTML = `
+    <div class="dz-card">
+      <div class="dz-step"><div class="dz-step-n">⛔</div><div><div class="dz-step-t">Estudiantes suspendidos</div><div class="dz-step-s">Cuenta regresiva para su regreso a clases</div></div></div>
+      ${suspendidos.length ? suspendidos.map(({ f, c }) => `
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+          <div style="display:flex;gap:10px;align-items:center;min-width:200px;flex:0 0 auto;"><div class="dz-avatar">${_dzIniciales(f.nombre)}</div>
+            <div><div class="dz-rn">${f.nombre}</div><div class="dz-rs">${f.grado} "${f.seccion}"</div></div></div>
+          <div style="flex:1;min-width:240px;">${dzHtmlCuenta(c, true)}</div>
+          <button class="dz-btn dz-btn-l" onclick="dzIrExpediente('${f.estudianteId}')">Ver expediente</button>
+        </div>`).join('') : '<div class="dz-empty" style="padding:18px;"><div class="s">✅ No hay estudiantes suspendidos en este momento.</div></div>'}
+    </div>
     <div class="dz-card">
       <div class="dz-step"><div class="dz-step-n">📊</div><div><div class="dz-step-t">Resumen ${anio}</div><div class="dz-step-s">Solo números; los registros se ven en cada expediente</div></div></div>
       <div class="dz-stats">
@@ -5246,6 +5370,7 @@ function discHtmlPadre(docs) {
         <div style="font-size:13px;color:#333;line-height:1.5;">${(f.codigos || []).map(c => _discTexto(c) + (c === 'L8' && f.otroTexto ? ' — ' + f.otroTexto : '')).join('<br>')}</div>
         ${medidas ? `<div style="font-size:11px;color:#555;margin-top:4px;">Medida: ${medidas}</div>` : ''}
         ${dec ? `<div style="font-size:11px;color:#4527a0;margin-top:4px;font-weight:600;">Dirección: ${dec}</div>` : ''}
+        ${(() => { const c = dzCuentaSuspension(f); return c && c.estado !== 'cumplida' ? `<div style="margin-top:6px;font-size:12px;font-weight:700;color:#fff;background:${DISC_SUS.color};border-radius:8px;padding:7px 10px;">⏳ ${dzTextoRegreso(c)}</div>` : ''; })()}
         ${f.nivel !== 'leve' && !dec ? '<div style="font-size:11px;color:#555;margin-top:4px;">Dirección se comunicará con usted para una reunión.</div>' : ''}
       </div>`;
     }).join('')}
