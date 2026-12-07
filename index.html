@@ -112,7 +112,7 @@ function instalarApp() {
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, signInAnonymously, signInWithCustomToken }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, collection, doc, addDoc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit, onSnapshot, serverTimestamp, Timestamp }
+import { getFirestore, collection as _collection, doc as _doc, addDoc, getDoc, getDocs, setDoc, updateDoc as _updateDoc, deleteDoc, query, where, orderBy, limit, onSnapshot, serverTimestamp, Timestamp }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -128,6 +128,28 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+
+// FIX-XSS: el sistema muestra datos con innerHTML en muchos lugares. Para que un texto
+// guardado en Firestore (nombre, detalle, descripción, etc.) nunca pueda inyectar HTML o
+// JavaScript, se reemplazan los caracteres peligrosos por equivalentes visuales seguros
+// al LEER y al ESCRIBIR. Se aplica a todas las colecciones mediante un converter.
+const _MAPA_SEGURO = { '<':'\u2039', '>':'\u203A', '"':'\u201D', "'":'\u2019', '&':'\uFF06', '`':'\u02CB', '\\':'\u2216' };
+function _limpiar(v) {
+  if (typeof v === 'string') return v.replace(/[<>"'&`\\]/g, c => _MAPA_SEGURO[c]);
+  if (Array.isArray(v)) return v.map(_limpiar);
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
+    const o = {}; for (const k in v) o[k] = _limpiar(v[k]); return o;
+  }
+  return v; // Timestamps, serverTimestamp(), números, etc. quedan intactos
+}
+const _conv = {
+  toFirestore: (data) => _limpiar(data),
+  fromFirestore: (snap, opts) => _limpiar(snap.data(opts))
+};
+const collection = (...a) => _collection(...a).withConverter(_conv);
+const doc = (...a) => _doc(...a).withConverter(_conv);
+const updateDoc = (ref, data, ...rest) => _updateDoc(ref, _limpiar(data), ...rest);
+window._limpiarTexto = _limpiar;
 
 window._fb = { auth, db, collection, doc, addDoc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit, onSnapshot, serverTimestamp, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, signInAnonymously, signInWithCustomToken };
 window._fbReady = true;
@@ -468,7 +490,7 @@ tr.row-alerta{background:#ffe8e8;border-left:3px solid var(--rojo);}
     <button class="nav-btn" id="nav_reportes" onclick="irPanel('reportes')"><span class="nav-icon">📊</span> Reportes</button>
     <button class="nav-btn" id="nav_envivo" onclick="irPanel('envivo')"><span class="nav-icon">📡</span> En Vivo <span id="enVivoBadge" style="display:none;background:#2ecc71;color:white;border-radius:99px;padding:1px 7px;font-size:10px;margin-left:4px;">●</span></button>
     <button class="nav-btn" id="nav_refuerzo" onclick="irPanel('refuerzo')" style="display:none;"><span class="nav-icon">📌</span> Refuerzo</button>
-    <button class="nav-btn" id="nav_incidencias" onclick="irPanel('incidencias')" style="display:none;"><span class="nav-icon">📓</span> Incidencias</button>
+    <button class="nav-btn" id="nav_incidencias" onclick="irPanel('incidencias')" style="display:none;"><span class="nav-icon">⚖️</span> Disciplina</button>
     <button class="nav-btn" id="nav_permisos" onclick="irPanel('permisos')" style="display:none;"><span class="nav-icon">🚶</span> Permisos</button>
     <button class="nav-btn" id="nav_padre" onclick="irPanel('padre')"><span class="nav-icon">👪</span> Mi Hijo</button>
     <div class="sidebar-footer">
@@ -885,77 +907,40 @@ tr.row-alerta{background:#ffe8e8;border-left:3px solid var(--rojo);}
       </div>
 
       <div id="panel_incidencias" class="hide">
-        <!-- REGISTRO -->
+        <!-- ══ MÓDULO DISCIPLINA ESCOLAR (D.S. N.° 021-2026-MINEDU) ══ -->
         <div class="card" style="margin-bottom:18px;">
-          <div class="card-header"><span class="card-title">📓 Nueva Incidencia</span></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
-            <div>
-              <div style="font-size:11px;font-weight:600;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px;">Estudiante</div>
-              <input type="text" id="incBuscar" placeholder="Buscar por nombre..." style="width:100%;padding:8px 10px;border:1.5px solid var(--borde);border-radius:8px;font-size:13px;font-family:inherit;background:var(--gris-bg);color:var(--texto);" oninput="incBuscarEstudiante()">
-              <div id="incResultados" style="display:none;position:absolute;z-index:50;background:var(--fondo);border:1px solid var(--borde);border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.15);max-height:180px;overflow-y:auto;width:280px;margin-top:2px;"></div>
-            </div>
-            <div>
-              <div style="font-size:11px;font-weight:600;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px;">Tipo de incidencia</div>
-              <select id="incTipo" style="width:100%;padding:8px 10px;border:1.5px solid var(--borde);border-radius:8px;font-size:13px;font-family:inherit;background:var(--gris-bg);color:var(--texto);">
-                <option value="conducta">🔴 Conducta</option>
-                <option value="academico">🟡 Académico</option>
-                <option value="salud">🔵 Salud</option>
-                <option value="asistencia">🟠 Asistencia</option>
-                <option value="otro">⚪ Otro</option>
-              </select>
-            </div>
+          <div class="card-header" style="flex-wrap:wrap;gap:6px;">
+            <span class="card-title">⚖️ Boleta de Registro de Incidencia Disciplinaria</span>
+            <span style="font-size:11px;color:var(--texto-suave);font-weight:600;">D.S. N.° 021-2026-MINEDU</span>
           </div>
-          <div id="incEstudianteSeleccionado" style="display:none;background:var(--gris-bg);border:1.5px solid var(--borde);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:13px;font-weight:600;color:var(--texto);"></div>
-          <div style="margin-bottom:12px;">
-            <div style="font-size:11px;font-weight:600;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px;">Descripción de la incidencia</div>
-            <textarea id="incDescripcion" rows="3" placeholder="Describe detalladamente lo ocurrido..." style="width:100%;padding:8px 10px;border:1.5px solid var(--borde);border-radius:8px;font-size:13px;font-family:inherit;background:var(--gris-bg);color:var(--texto);resize:vertical;"></textarea>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;align-items:center;">
-            <div>
-              <div style="font-size:11px;font-weight:600;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px;">Evidencia (foto opcional)</div>
-              <input type="file" id="incFoto" accept="image/*" style="font-size:12px;width:100%;">
-            </div>
-            <div>
-              <div style="font-size:11px;font-weight:600;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px;">¿Notificar al padre?</div>
-              <div style="display:flex;gap:10px;align-items:center;margin-top:4px;">
-                <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
-                  <input type="radio" name="incNotificar" value="si" id="incNotifSi" style="accent-color:#e8000d;"> Sí, notificar
-                </label>
-                <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
-                  <input type="radio" name="incNotificar" value="no" id="incNotifNo" checked style="accent-color:#e8000d;"> Solo interno
-                </label>
-              </div>
-            </div>
-          </div>
-          <button onclick="incRegistrar()" style="width:100%;padding:11px;background:linear-gradient(135deg,#e8000d,#b00008);color:white;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;">📓 Registrar Incidencia</button>
+          <div id="discForm"></div>
         </div>
-        <!-- ESTADÍSTICAS -->
         <div class="card" style="margin-bottom:18px;">
-          <div class="card-header">
-            <span class="card-title">📊 Estadísticas del Mes</span>
-            <select id="incMesFiltro" onchange="incCargarEstadisticas()" style="padding:6px 10px;border:1px solid var(--borde);border-radius:8px;font-size:12px;background:var(--gris-bg);color:var(--texto);">
+          <div class="card-header"><span class="card-title">🚨 Alertas de reincidencia</span></div>
+          <div id="discAlertas"></div>
+        </div>
+        <div class="card" style="margin-bottom:18px;">
+          <div class="card-header"><span class="card-title">📊 Resumen del año</span></div>
+          <div id="discStats"></div>
+        </div>
+        <div class="card">
+          <div class="card-header" style="flex-wrap:wrap;gap:8px;">
+            <span class="card-title">📋 Registro de faltas</span>
+          </div>
+          <div class="filters">
+            <input type="text" id="discFiltroTexto" placeholder="Buscar estudiante…" oninput="discRenderHistorial()">
+            <select id="discFiltroNivel" onchange="discRenderHistorial()">
+              <option value="">Todas las faltas</option>
+              <option value="leve">🟡 Leves</option>
+              <option value="grave">🟠 Graves</option>
+              <option value="muy_grave">🔴 Muy graves</option>
+            </select>
+            <select id="discFiltroEstado" onchange="discRenderHistorial()">
+              <option value="">Todas</option>
+              <option value="pendiente">⏳ Pendientes de Dirección</option>
             </select>
           </div>
-          <div id="incStats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:18px;"></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
-            <div>
-              <div style="font-size:11px;font-weight:700;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;">Por tipo</div>
-              <div id="incGrafTipo"></div>
-            </div>
-            <div>
-              <div style="font-size:11px;font-weight:700;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;">Top alumnos</div>
-              <div id="incTopAlumnos"></div>
-            </div>
-          </div>
-          <div style="margin-top:16px;">
-            <div style="font-size:11px;font-weight:700;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;">Mapa de calor por grado y sección</div>
-            <div id="incMapaCalor" style="overflow-x:auto;"></div>
-          </div>
-        </div>
-        <!-- HISTORIAL -->
-        <div class="card">
-          <div class="card-header"><span class="card-title">📋 Historial de Incidencias</span></div>
-          <div id="incHistorial" style="display:flex;flex-direction:column;gap:8px;"></div>
+          <div id="discHistorial" style="display:flex;flex-direction:column;gap:8px;"></div>
         </div>
       </div>
 
@@ -1058,7 +1043,7 @@ tr.row-alerta{background:#ffe8e8;border-left:3px solid var(--rojo);}
   <button class="mobile-nav-btn" id="mn_admin" onclick="irPanel('admin')"><span>👑</span>Admin</button>
   <button class="mobile-nav-btn" id="mn_asistencia" onclick="irPanel('asistencia')"><span>📋</span>Asistencia</button>
   <button class="mobile-nav-btn" id="mn_permisos" onclick="irPanel('permisos')"><span>🚶</span>Permisos</button>
-  <button class="mobile-nav-btn" id="mn_incidencias" onclick="irPanel('incidencias')"><span>📓</span>Incidencias</button>
+  <button class="mobile-nav-btn" id="mn_incidencias" onclick="irPanel('incidencias')"><span>⚖️</span>Disciplina</button>
   <button class="mobile-nav-btn" id="mn_justificaciones" onclick="irPanel('justificaciones')"><span>📄</span>Justif.</button>
   <button class="mobile-nav-btn" id="mn_reportes" onclick="irPanel('reportes')"><span>📊</span>Reportes</button>
   <button class="mobile-nav-btn" id="mn_envivo" onclick="irPanel('envivo')"><span>📡</span>En Vivo</button>
@@ -1208,6 +1193,13 @@ tr.row-alerta{background:#ffe8e8;border-left:3px solid var(--rojo);}
 </div>
 
 <!-- ══ MODAL JUSTIFICACIÓN ══ -->
+<div id="modalDiscAlerta" class="modal">
+  <div class="modal-box" style="width:460px;">
+    <div class="modal-header"><span class="modal-title">⚖️ Aviso de reincidencia</span>
+      <button class="modal-close" onclick="document.getElementById('modalDiscAlerta').classList.remove('open')">✕</button></div>
+    <div id="discAlertaContenido"></div>
+  </div>
+</div>
 <div id="modalJustif" class="modal">
   <div class="modal-box">
     <div class="modal-header">
@@ -1510,7 +1502,7 @@ async function hacerLogin() {
 }
 
 async function hacerLoginPadre() {
-  const dni = document.getElementById('loginDNI').value.trim();
+  const dni = document.getElementById('loginDNI').value.trim().toUpperCase();
   const err = document.getElementById('loginErr');
   err.style.display = 'none';
   if (!/^(\d{8}|[A-Za-z0-9]{9,12})$/.test(dni)) { err.textContent='⚠️ Ingresa un DNI (8 dígitos) o carnet de extranjería válido'; err.style.display='block'; return; }
@@ -1575,8 +1567,8 @@ function entrarApp() {
     ['mn_admin','mn_padre','mn_refuerzo'].forEach(n => { const el=document.getElementById(n); if(el) el.style.display='none'; });
     document.getElementById('timerBanner').style.display = '';
   } else if (sesion.rol === 'profesor') {
-    ['nav_admin','nav_padre','nav_asistencia','nav_justificaciones','nav_reportes','nav_incidencias','nav_permisos','nav_envivo'].forEach(n => { const el=document.getElementById(n); if(el) el.style.display='none'; });
-    ['mn_admin','mn_padre','mn_asistencia','mn_justificaciones','mn_reportes','mn_incidencias','mn_permisos','mn_envivo'].forEach(n => { const el=document.getElementById(n); if(el) el.style.display='none'; });
+    ['nav_admin','nav_padre','nav_asistencia','nav_justificaciones','nav_reportes','nav_permisos','nav_envivo'].forEach(n => { const el=document.getElementById(n); if(el) el.style.display='none'; });
+    ['mn_admin','mn_padre','mn_asistencia','mn_justificaciones','mn_reportes','mn_permisos','mn_envivo'].forEach(n => { const el=document.getElementById(n); if(el) el.style.display='none'; });
     document.getElementById('timerBanner').style.display = 'none';
   } else if (sesion.rol === 'admin') {
     ['nav_padre'].forEach(n => { const el=document.getElementById(n); if(el) el.style.display='none'; });
@@ -1609,11 +1601,11 @@ async function cerrarSesion() {
 
 const FS_CACHE_TTL = 10 * 60 * 1000; // 10 min — sobrevive a recargas de página (F5)
 function _fsCacheInvalidar(col) {
-  try { sessionStorage.removeItem('fsCache_' + col); } catch(_) {}
+  try { sessionStorage.removeItem('fsCache2_' + col); } catch(_) {}
 }
 async function fsGetAll(col) {
   try {
-    const raw = sessionStorage.getItem('fsCache_' + col);
+    const raw = sessionStorage.getItem('fsCache2_' + col);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Date.now() - parsed.ts < FS_CACHE_TTL) return parsed.data;
@@ -1621,7 +1613,7 @@ async function fsGetAll(col) {
   } catch(_) {}
   const snap = await FB.getDocs(FB.collection(FB.db, col));
   const data = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-  try { sessionStorage.setItem('fsCache_' + col, JSON.stringify({ ts: Date.now(), data })); } catch(_) {}
+  try { sessionStorage.setItem('fsCache2_' + col, JSON.stringify({ ts: Date.now(), data })); } catch(_) {}
   return data;
 }
 async function fsAdd(col, data) {
@@ -1668,7 +1660,7 @@ function irPanel(panel) {
   const el = document.getElementById('panel_'+panel); if(el) el.classList.remove('hide');
   const nav = document.getElementById('nav_'+panel); if(nav) nav.classList.add('active');
   const mn = document.getElementById('mn_'+panel); if(mn) mn.classList.add('active');
-  const tits = { admin:'Administración', asistencia:'Control de Asistencia', justificaciones:'Justificaciones', reportes:'Reportes y Estadísticas', padre:'Mi Hijo/a', refuerzo:'Refuerzo Escolar', incidencias:'Cuaderno de Incidencias', permisos:'Permisos al Baño', envivo:'📡 En Vivo' };
+  const tits = { admin:'Administración', asistencia:'Control de Asistencia', justificaciones:'Justificaciones', reportes:'Reportes y Estadísticas', padre:'Mi Hijo/a', refuerzo:'Refuerzo Escolar', incidencias:'Disciplina Escolar', permisos:'Permisos al Baño', envivo:'📡 En Vivo' };
   document.getElementById('topbarTitle').textContent = tits[panel] || '';
   if (panel==='admin') { renderEstudiantes(); renderListaUsuarios(); actualizarStats(); renderDiasEspeciales(); }
   if (panel==='asistencia') { renderListaAsistencia(); cargarTablaAsistencia(); renderAlertas(); }
@@ -1752,7 +1744,7 @@ async function agregarEstudiante() {
   const nombre = document.getElementById('sNombre').value.trim();
   const grado = document.getElementById('sGrado').value;
   const seccion = document.getElementById('sSeccion').value;
-  const dniPadre = document.getElementById('sDNI').value.trim();
+  const dniPadre = document.getElementById('sDNI').value.trim().toUpperCase();
   const telefono = document.getElementById('sTelefono').value.trim();
   if (!nombre || !dniPadre) { notif('❌ Nombre y DNI son obligatorios','error'); return; }
   if (!/^(\d{8}|[A-Za-z0-9]{9,12})$/.test(dniPadre)) { notif('❌ DNI o carnet de extranjería inválido','error'); return; }
@@ -1863,7 +1855,7 @@ async function guardarEdicionEstudiante() {
   const nombre = document.getElementById('editEstNombre').value.trim();
   const grado = document.getElementById('editEstGrado').value;
   const seccion = document.getElementById('editEstSeccion').value;
-  const dniPadre = document.getElementById('editEstDNI').value.trim();
+  const dniPadre = document.getElementById('editEstDNI').value.trim().toUpperCase();
   const telefono = document.getElementById('editEstTelefono').value.trim();
   if (!nombre || !dniPadre) { notif('❌ Nombre y DNI son obligatorios','error'); return; }
   if (!/^(\d{8}|[A-Za-z0-9]{9,12})$/.test(dniPadre)) { notif('❌ DNI o carnet de extranjería inválido','error'); return; }
@@ -2102,11 +2094,22 @@ async function registrarAsistencia(qrData) {
     const totalMin = hh * 60 + mm;
     // Puntual: 12:50-13:05 | Tardanza: 13:06+ | Ausente: solo manual o finalizar sesión
     let estado;
-    if (totalMin >= 770 && totalMin <= 785) estado = 'puntual';       // 12:50-13:05
+    if (totalMin <= 785) estado = 'puntual';                          // hasta 13:05 (FIX: llegar antes de 12:50 también es puntual)
     else if (totalMin >= 786 && totalMin <= 810) estado = 'tardanza';  // 13:06-14:00
     else estado = 'tardanza';                                           // fuera de rango = tardanza (nunca ausente por QR)
     const nuevoReg = { estudianteId, nombre, grado, seccion, fecha, hora, estado, registradoPor: sesion?.uid||'padre' };
-    await fsAdd('asistencia', nuevoReg);
+    // FIX-DUPLICADOS: ID fijo por alumno y día. Si dos tablets escanean al mismo alumno,
+    // se escribe el mismo documento en vez de crear dos registros.
+    const idDia = estudianteId + '_' + fecha.replace(/\//g, '-');
+    try {
+      const previo = await fsGet('asistencia', idDia);
+      if (previo) {
+        if (_asistenciaHoyCache) _asistenciaHoyCache.push(previo);
+        notif(`⚠️ ${nombre} ya fue registrado hoy (en otro dispositivo)`,'warning');
+        return false;
+      }
+    } catch(_) { /* sin conexión: se registra igual con el ID fijo */ }
+    await fsSet('asistencia', idDia, nuevoReg);
     // Actualizar cache local para que el siguiente escaneo sea instantáneo
     if (_asistenciaHoyCache) _asistenciaHoyCache.push(nuevoReg); else _asistenciaHoyCache = [nuevoReg];
     const estadoLabel = estado==='puntual'?'✅ Puntual':estado==='tardanza'?'⏰ Tardanza':'❌ Ausente';
@@ -2286,7 +2289,7 @@ async function buscarPorDNI() {
 }
 
 async function consultarPadre() {
-  const dni=document.getElementById('padreInputDNI').value.trim();
+  const dni=document.getElementById('padreInputDNI').value.trim().toUpperCase();
   if(!/^(\d{8}|[A-Za-z0-9]{9,12})$/.test(dni)){notif('❌ DNI o carnet de extranjería inválido','error');return;}
   try {
     // Obtener custom token desde la Cloud Function
@@ -2415,7 +2418,7 @@ function corrSeleccionarEstudiante(idx) {
   document.getElementById('corrResBusqueda').innerHTML='';
   document.getElementById('corrBuscarNombre').value='';
   document.getElementById('corrSeleccionado').style.display='block';
-  document.getElementById('corrFecha').max = new Date().toISOString().slice(0,10);
+  { const _d=new Date(); document.getElementById('corrFecha').max = _d.getFullYear()+'-'+String(_d.getMonth()+1).padStart(2,'0')+'-'+String(_d.getDate()).padStart(2,'0'); }
   document.getElementById('corrFecha').value = '';
   document.getElementById('corrEstadoActual').innerHTML = '';
 }
@@ -2550,19 +2553,8 @@ async function renderHijosInfo(hijos) {
       if (docs.length) rfAsistenciaMap[h.id] = docs.sort((a,b)=>a.fecha<b.fecha?1:-1).slice(0,10);
     } catch(e) {}
   }
-  // Cargar incidencias notificadas al padre (solo las marcadas como notificarPadre=true)
-  const incidenciasMap = {};
-  for (const h of hijos) {
-    try {
-      const docs = await fsQuery('incidencias',
-        FB.where('estudianteId','==', h.id),
-        FB.where('notificarPadre','==', true),
-        FB.orderBy('createdAt','desc'),
-        FB.limit(5)
-      );
-      if (docs.length) incidenciasMap[h.id] = docs;
-    } catch(e) {}
-  }
+  // Registro disciplinario de cada hijo (DS 021-2026-MINEDU)
+  const faltasMap = await discCargarParaPadre(hijos);
   const c=document.getElementById('padreHijosDiv');
   c.innerHTML=hijos.map(h=>{
     const pres=presSet.has(h.id), ausenteReg=ausenteSet.has(h.id), tardeReg=tardSet.has(h.id);
@@ -2754,24 +2746,8 @@ async function renderHijosInfo(hijos) {
         </div>
       </div>`;
     }
-    // — Incidencias notificadas al padre —
-    const incDocs = incidenciasMap[h.id]||[];
-    const incHtml = incDocs.length ? `
-    <div style="margin-top:14px;border-top:1px solid var(--borde);padding-top:12px;">
-      <div style="font-size:10px;font-weight:700;color:#E53935;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">📓 Comunicados del colegio</div>
-      ${incDocs.map(d=>{
-        const t = {conducta:{color:'#E53935',bg:'#FFEBEE',icono:'🔴',label:'Conducta'},academico:{color:'#F57C00',bg:'#FFF3E0',icono:'🟡',label:'Académico'},salud:{color:'#1565C0',bg:'#E3F2FD',icono:'🔵',label:'Salud'},asistencia:{color:'#6A1B9A',bg:'#F3E5F5',icono:'🟣',label:'Asistencia'},otro:{color:'#546E7A',bg:'#ECEFF1',icono:'⚪',label:'Otro'}}[d.tipo]||{color:'#546E7A',bg:'#ECEFF1',icono:'⚪',label:'Otro'};
-        return `<div style="background:${t.bg};border-left:3px solid ${t.color};border-radius:0 8px 8px 0;padding:10px 12px;margin-bottom:6px;">
-          <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
-            <span style="font-size:11px;padding:2px 8px;border-radius:99px;background:${t.color};color:#fff;font-weight:600;">${t.icono} ${t.label}</span>
-            <span style="font-size:10px;color:${t.color};">${d.fecha} ${d.hora}</span>
-          </div>
-          <div style="font-size:13px;color:#333;line-height:1.5;">${d.descripcion}</div>
-          <div style="font-size:10px;color:#888;margin-top:4px;">Registrado por: ${d.profesorNombre}</div>
-          ${d.foto?`<img src="${d.foto}" style="margin-top:6px;max-width:100%;max-height:140px;border-radius:6px;object-fit:cover;">`:''}
-        </div>`;
-      }).join('')}
-    </div>` : '';
+    // — Registro disciplinario —
+    const incHtml = discHtmlPadre(faltasMap[h.id]);
     // — Faltas de días anteriores de esta semana, aún sin justificar —
     // (el flujo de "hoy" ya se maneja arriba con ausenteReg/botones; esto cubre Lun-Vie salvo hoy)
     const diasLabelCorto=['Lunes','Martes','Miércoles','Jueves','Viernes'];
@@ -2903,9 +2879,23 @@ function previsualizarEvidencia(input) {
   const file=input.files[0]; if(!file) return;
   const reader=new FileReader();
   reader.onload=e=>{
-    evidenciaBase64=e.target.result;
-    document.getElementById('evidenciaImg').src=evidenciaBase64;
-    document.getElementById('evidenciaPreview').style.display='block';
+    // FIX-FOTO: las fotos de celular (3-5 MB) superan el límite de 1 MB de Firestore.
+    // Se reducen a máx. 1280 px y se comprimen en JPEG hasta quedar por debajo de ~700 KB.
+    const img=new Image();
+    img.onload=()=>{
+      const MAX=1280; let w=img.width, h=img.height;
+      if(w>MAX||h>MAX){ const r=Math.min(MAX/w,MAX/h); w=Math.round(w*r); h=Math.round(h*r); }
+      const c=document.createElement('canvas'); c.width=w; c.height=h;
+      c.getContext('2d').drawImage(img,0,0,w,h);
+      let q=0.75, url=c.toDataURL('image/jpeg',q);
+      while(url.length>700000 && q>0.35){ q-=0.1; url=c.toDataURL('image/jpeg',q); }
+      if(url.length>900000){ notif('❌ La imagen es demasiado grande, usa otra foto','error'); input.value=''; return; }
+      evidenciaBase64=url;
+      document.getElementById('evidenciaImg').src=evidenciaBase64;
+      document.getElementById('evidenciaPreview').style.display='block';
+    };
+    img.onerror=()=>{ notif('❌ No se pudo leer la imagen','error'); input.value=''; };
+    img.src=e.target.result;
   };
   reader.readAsDataURL(file);
 }
@@ -2919,7 +2909,7 @@ async function enviarJustificacion() {
   // BUG #6 FIX: verificar que no esté ya marcado presente antes de guardar la justificación
   if(motivoSel!=='alerta'){
     const asistHoy=await fsQuery('asistencia',FB.where('estudianteId','==',justifEstudianteId),FB.where('fecha','==',fecha));
-    if(asistHoy.length&&asistHoy[0].estado==='presente'){
+    if(asistHoy.some(a=>['presente','puntual','tardanza'].includes(a.estado))){
       notif(`ℹ️ El estudiante ya está marcado como PRESENTE ${esHoy?'hoy':'el '+fecha}. No se puede justificar.`,'warning');
       document.getElementById('modalJustif').classList.remove('open');
       return;
@@ -3549,8 +3539,10 @@ async function guardarUsuario() {
   try {
     _ignorarAuthChange=true;
     const cred=await FB.createUserWithEmailAndPassword(FB.auth,email,pass);
-    await FB.setDoc(FB.doc(FB.db,'usuarios',cred.user.uid),{nombre,email,rol,grados,secciones,creadoEn:FB.serverTimestamp()});
+    // FIX-REGLAS: con las reglas nuevas solo un admin puede escribir en 'usuarios'.
+    // Primero se vuelve a iniciar sesión como admin y recién entonces se crea el perfil.
     await FB.signInWithEmailAndPassword(FB.auth,adminEmail,adminPass);
+    await FB.setDoc(FB.doc(FB.db,'usuarios',cred.user.uid),{nombre,email,rol,grados,secciones,creadoEn:FB.serverTimestamp()});
     _ignorarAuthChange=false;
     _usuariosCache = []; _fsCacheInvalidar('usuarios'); // invalidar caché
     notif(`✅ Usuario "${nombre}" creado correctamente`,'success');
@@ -4186,255 +4178,688 @@ async function rfCargarVistaPadre(hijoId) {
 }
 
 
-// ══ MÓDULO CUADERNO DE INCIDENCIAS ══
-let _incEstudiante = null;
-let _incDatos = [];
+// ══════════════════════════════════════════════════════════════════
+// ══ MÓDULO DISCIPLINA ESCOLAR — D.S. N.° 021-2026-MINEDU ══
+// Reemplaza al antiguo "Cuaderno de Incidencias". Los registros antiguos
+// siguen guardados en la colección 'incidencias' (no se borran), pero el
+// sistema ya no los muestra. Las faltas nuevas se guardan en 'faltas'.
+//
+// Reglas automáticas:
+//  • 3 faltas leves en el año escolar → aviso: amerita FALTA GRAVE por
+//    reincidencia (DS 021-2026, num. 7.3.1 b).
+//  • 3 faltas graves en el año escolar → aviso: amerita FALTA MUY GRAVE
+//    (regla del Reglamento Interno de la IE; el decreto no la establece).
+//  • 3 faltas leves en un mismo bimestre → aviso a Dirección: procede evaluar
+//    suspensión de hasta 3 días hábiles (num. 8.3.2).
+//  • Más de 3 tardanzas injustificadas en el bimestre → aviso de falta grave
+//    (num. 7.3.1 d).
+// El sistema AVISA y permite registrar la falta escalada con un clic; la
+// decisión sobre medidas en faltas graves y muy graves es de Dirección.
+// ══════════════════════════════════════════════════════════════════
 
-const _incTipos = {
-  conducta:   { label:'Conducta',   color:'#E53935', bg:'#FFEBEE', icono:'🔴' },
-  academico:  { label:'Académico',  color:'#F57C00', bg:'#FFF3E0', icono:'🟡' },
-  salud:      { label:'Salud',      color:'#1565C0', bg:'#E3F2FD', icono:'🔵' },
-  asistencia: { label:'Asistencia', color:'#6A1B9A', bg:'#F3E5F5', icono:'🟣' },
-  otro:       { label:'Otro',       color:'#546E7A', bg:'#ECEFF1', icono:'⚪' },
+// ⚙️ AJUSTAR CADA AÑO: fechas de los bimestres (mes-día). Un día que cae en
+// vacaciones entre bimestres se cuenta en el bimestre anterior.
+const DISC_BIMESTRES = [
+  { n: 1, desde: '03-01', hasta: '05-17' },
+  { n: 2, desde: '05-18', hasta: '07-26' },
+  { n: 3, desde: '07-27', hasta: '10-11' },
+  { n: 4, desde: '10-12', hasta: '12-31' },
+];
+
+const DISC_NIVELES = {
+  leve:      { label: 'Falta leve',       corto: 'Leve',       color: '#B7950B', bg: '#FEF9E7', icono: '🟡', orden: 1,
+               sub: 'Atención docente' },
+  grave:     { label: 'Falta grave',      corto: 'Grave',      color: '#D35400', bg: '#FBEEE6', icono: '🟠', orden: 2,
+               sub: 'Reportar a Dirección en 24 h' },
+  muy_grave: { label: 'Falta muy grave',  corto: 'Muy grave',  color: '#C0392B', bg: '#FDEDEC', icono: '🔴', orden: 3,
+               sub: 'Derivación inmediata' },
 };
 
-async function incCargarPanel() {
-  // Llenar selector de meses
-  const sel = document.getElementById('incMesFiltro');
-  if (sel && !sel.options.length) {
-    const hoy = new Date();
-    for (let i = 0; i < 6; i++) {
-      const d = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1);
-      const val = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
-      const lbl = d.toLocaleDateString('es-PE', { month:'long', year:'numeric' });
-      const opt = document.createElement('option');
-      opt.value = val; opt.textContent = lbl;
-      sel.appendChild(opt);
-    }
+// Catálogo tomado de la boleta oficial de la IE N.° 0148
+const DISC_FALTAS = {
+  leve: [
+    { c: 'L1', t: 'Uso inadecuado o incompleto del uniforme escolar / buzo.' },
+    { c: 'L2', t: 'Uso de maquillaje, uñas pintadas o accesorios no permitidos.' },
+    { c: 'L3', t: 'Corte de cabello / peinado fuera de las normas del RI.' },
+    { c: 'L4', t: 'Tardanza injustificada al ingreso o cambio de hora (hasta 3).' },
+    { c: 'L5', t: 'Interrupción o distracción reiterada en clase.' },
+    { c: 'L6', t: 'Incumplimiento de tareas, materiales o normas del aula.' },
+    { c: 'L7', t: 'Consumo de alimentos o bebidas en horario de clase.' },
+    { c: 'L8', t: 'Otras faltas leves contempladas en el Reglamento Interno.', otro: true },
+  ],
+  grave: [
+    { c: 'G1', t: 'Reincidencia en faltas leves previamente registradas.' },
+    { c: 'G2', t: 'Uso indebido del celular o dispositivos electrónicos.' },
+    { c: 'G3', t: 'Acumulación de más de tres (3) tardanzas injustificadas.' },
+    { c: 'G4', t: 'Daño, deterioro o pintado del mobiliario / infraestructura.' },
+    { c: 'G5', t: 'Agresión física leve (sin lesión) o agresión psicológica/verbal.' },
+    { c: 'G6', t: 'Posesión o consumo de sustancias prohibidas en la IE.' },
+    { c: 'G7', t: 'Adulteración de firmas, notas, agendas o justificativos.' },
+    { c: 'G8', t: 'Conductas que vulneren la intimidad o dignidad de otros.' },
+    { c: 'G9', t: 'Incitación/participación en retos peligrosos o humillantes.' },
+    { c: 'G10', t: 'Actos que atenten contra la imagen institucional.' },
+  ],
+  muy_grave: [
+    { c: 'M1', t: 'Acoso escolar (bullying), ciberacoso o violencia sexual.' },
+    { c: 'M2', t: 'Actos de discriminación, odio o apología a la violencia.' },
+    { c: 'M3', t: 'Portar/usar armas, objetos punzocortantes o explosivos.' },
+    { c: 'M4', t: 'Extorsión, amenazas graves o cobro de cupos.' },
+    { c: 'M5', t: 'Hurto, robo, daños graves o alteración violenta del orden.' },
+    { c: 'M6', t: 'Difusión de contenido privado sin consentimiento (TIC).' },
+    { c: 'M7', t: 'Pandillaje, comercialización o microcomercialización.' },
+    { c: 'M8', t: 'Suplantación de identidad o fraude grave en evaluaciones.' },
+    { c: 'M9', t: 'Obstrucción grave o agresión a la autoridad docente/directiva.' },
+    { c: 'MR', t: 'Reincidencia en faltas graves (Reglamento Interno).', soloSistema: true },
+  ],
+};
+const DISC_MEDIDAS = [
+  { c: 'amonestacion', t: 'Amonestación verbal/escrita' },
+  { c: 'reparacion',   t: 'Reparación del daño' },
+  { c: 'restriccion',  t: 'Restricción temporal de espacio' },
+  { c: 'separacion',   t: 'Separación temporal del aula' },
+  { c: 'derivacion',   t: 'Derivación a Dirección / Bienestar' },
+];
+const DISC_ROLES = { admin: 'Dirección', auxiliar: 'Auxiliar', tutor: 'Tutor', profesor: 'Docente' };
+
+let _discEst = null;          // estudiante seleccionado en la boleta
+let _discFaltasAnio = [];     // faltas del año (cache del panel)
+let _discEstado = null;       // contadores del estudiante seleccionado
+
+function _discTexto(codigo) {
+  for (const nv of Object.keys(DISC_FALTAS)) {
+    const f = DISC_FALTAS[nv].find(x => x.c === codigo);
+    if (f) return f.t;
   }
-  await incCargarEstadisticas();
-  await incCargarHistorial();
+  return codigo;
+}
+function _discISOHoy() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function _discBimestre(iso) {
+  const md = iso.slice(5);
+  const b = DISC_BIMESTRES.find(x => md >= x.desde && md <= x.hasta);
+  if (b) return b.n;
+  // Fuera de rango (enero-febrero, vacaciones): se toma el último bimestre que ya empezó
+  const prev = DISC_BIMESTRES.filter(x => md >= x.desde).pop();
+  return prev ? prev.n : 1;
+}
+function _discIsoADMY(iso) {
+  const [y, m, d] = iso.split('-');
+  return `${+d}/${+m}/${y}`; // mismo formato que getFecha(): sin ceros a la izquierda
+}
+function _discPuedeEditar() { return sesion?.rol === 'admin'; }
+
+// ── Carga del panel ──────────────────────────────────────────────
+async function incCargarPanel() {
+  if (!_estudiantesCache.length) {
+    try { _estudiantesCache = await fsGetAll('estudiantes'); } catch (e) {}
+  }
+  discRenderFormulario();
+  await discCargarAnio();
 }
 
-function incBuscarEstudiante() {
-  const q = document.getElementById('incBuscar').value.trim().toLowerCase();
-  const cont = document.getElementById('incResultados');
-  if (q.length < 2) { cont.style.display='none'; return; }
-  const lista = _estudiantesCache.filter(e => e.nombre.toLowerCase().includes(q)).slice(0,6);
-  if (!lista.length) { cont.style.display='none'; return; }
+async function discCargarAnio() {
+  const anio = new Date().getFullYear();
+  try {
+    _discFaltasAnio = await fsQuery('faltas', FB.where('anio', '==', anio));
+  } catch (e) {
+    console.error(e);
+    _discFaltasAnio = [];
+    const h = document.getElementById('discHistorial');
+    if (h) h.innerHTML = '<div style="font-size:13px;color:var(--rojo);padding:8px;">❌ No se pudo cargar el registro. Verifica que las reglas de Firestore incluyan la colección "faltas".</div>';
+  }
+  _discFaltasAnio.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  discRenderAlertas();
+  discRenderStats();
+  discRenderHistorial();
+}
+
+// Faltas visibles para el usuario: Dirección ve todo; el resto ve lo que
+// reportó y lo de sus grados/secciones asignados (registro confidencial).
+function _discVisibles() {
+  if (sesion?.rol === 'admin') return _discFaltasAnio;
+  const g = sesion?.grados || [], s = sesion?.secciones || [];
+  return _discFaltasAnio.filter(f =>
+    f.reportadoUid === sesion?.uid ||
+    ((!g.length || g.includes(f.grado)) && (!s.length || s.includes(f.seccion)) && (g.length || s.length))
+  );
+}
+
+// ── Formulario (boleta) ──────────────────────────────────────────
+function discRenderFormulario() {
+  const cont = document.getElementById('discForm');
+  if (!cont) return;
+  const hoyISO = _discISOHoy();
+  const ahora = new Date();
+  const horaStr = String(ahora.getHours()).padStart(2, '0') + ':' + String(ahora.getMinutes()).padStart(2, '0');
+  const lbl = 'font-size:11px;font-weight:600;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px;';
+  const inp = 'width:100%;padding:8px 10px;border:1.5px solid var(--borde);border-radius:8px;font-size:13px;font-family:inherit;background:var(--gris-bg);color:var(--texto);';
+  const columna = (nv) => {
+    const N = DISC_NIVELES[nv];
+    const items = DISC_FALTAS[nv].filter(f => !f.soloSistema).map(f => `
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.35;padding:6px 4px;cursor:pointer;border-radius:6px;">
+        <input type="checkbox" class="disc-chk" data-nivel="${nv}" value="${f.c}" onchange="discOnCheck()" style="margin-top:2px;accent-color:${N.color};flex-shrink:0;">
+        <span>${f.t}</span>
+      </label>
+      ${f.otro ? `<input type="text" id="discOtroTexto" placeholder="Especifique la falta del RI…" style="${inp}display:none;margin:2px 0 6px 26px;width:calc(100% - 26px);">` : ''}`).join('');
+    return `<div style="border:1.5px solid ${N.color}55;border-radius:10px;overflow:hidden;background:#fff;">
+      <div style="background:${N.bg};color:${N.color};padding:8px 10px;font-size:12px;font-weight:800;border-bottom:1.5px solid ${N.color}33;">
+        ${N.icono} ${N.label.toUpperCase().replace('FALTA ', 'FALTAS ').replace('LEVE', 'LEVES').replace('GRAVE', 'GRAVES')}
+        <div style="font-size:10px;font-weight:600;opacity:.85;">${N.sub}</div>
+      </div>
+      <div style="padding:6px 8px;">${items}</div>
+    </div>`;
+  };
+  cont.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:12px;">
+      <div style="position:relative;">
+        <div style="${lbl}">Estudiante *</div>
+        <input type="text" id="discBuscar" placeholder="Buscar por nombre…" autocomplete="off" style="${inp}" oninput="discBuscarEstudiante()">
+        <div id="discResultados" style="display:none;position:absolute;left:0;right:0;z-index:50;background:#fff;border:1px solid var(--borde);border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.15);max-height:220px;overflow-y:auto;margin-top:2px;"></div>
+      </div>
+      <div>
+        <div style="${lbl}">Turno</div>
+        <select id="discTurno" style="${inp}"><option value="T">Tarde</option><option value="M">Mañana</option></select>
+      </div>
+      <div>
+        <div style="${lbl}">Área / Lugar</div>
+        <input type="text" id="discArea" placeholder="Ej: Aula 3B, patio, Matemática…" style="${inp}">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div><div style="${lbl}">Fecha</div><input type="date" id="discFecha" value="${hoyISO}" max="${hoyISO}" style="${inp}" onchange="discActualizarEstado()"></div>
+        <div><div style="${lbl}">Hora</div><input type="time" id="discHora" value="${horaStr}" style="${inp}"></div>
+      </div>
+    </div>
+    <div id="discEstSel" style="display:none;margin-bottom:12px;"></div>
+    <div style="font-size:12px;color:var(--texto-suave);margin-bottom:10px;">
+      Reporta: <strong style="color:var(--texto);">${sesion?.nombre || ''}</strong> (${DISC_ROLES[sesion?.rol] || 'Otro'})
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-bottom:14px;">
+      ${columna('leve')}${columna('grave')}${columna('muy_grave')}
+    </div>
+    <div style="margin-bottom:12px;">
+      <div style="${lbl}">Medida adoptada</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 16px;">
+        ${DISC_MEDIDAS.map(m => `<label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer;">
+          <input type="checkbox" class="disc-med" value="${m.c}" style="accent-color:#e8000d;"> ${m.t}</label>`).join('')}
+      </div>
+    </div>
+    <div style="margin-bottom:12px;">
+      <div style="${lbl}">Observaciones / descripción de los hechos *</div>
+      <textarea id="discHechos" rows="3" style="${inp}resize:vertical;" placeholder="Describe los hechos de forma objetiva: qué ocurrió, estudiantes involucrados y testigos. Sin juicios ni conclusiones sobre responsabilidad."></textarea>
+    </div>
+    <div style="margin-bottom:14px;">
+      <div style="${lbl}">Versión del estudiante (descargo) — opcional</div>
+      <textarea id="discDescargo" rows="2" style="${inp}resize:vertical;" placeholder="Lo que el estudiante manifiesta sobre los hechos."></textarea>
+    </div>
+    <div id="discAvisoNivel" style="display:none;margin-bottom:12px;"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="discBtnGuardar" onclick="discRegistrar()" style="flex:1;min-width:200px;padding:11px;background:linear-gradient(135deg,#e8000d,#b00008);color:white;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;">⚖️ Registrar falta</button>
+      <button onclick="discLimpiarFormulario()" class="btn btn-ghost" style="padding:11px 16px;">Limpiar</button>
+    </div>`;
+}
+
+function discBuscarEstudiante() {
+  const q = document.getElementById('discBuscar').value.trim().toLowerCase();
+  const cont = document.getElementById('discResultados');
+  if (q.length < 2) { cont.style.display = 'none'; return; }
+  const lista = _estudiantesCache.filter(e => (e.nombre || '').toLowerCase().includes(q)).slice(0, 8);
+  if (!lista.length) { cont.style.display = 'block'; cont.innerHTML = '<div style="padding:8px 12px;font-size:12px;color:var(--texto-suave);">Sin resultados</div>'; return; }
   cont.style.display = 'block';
   cont.innerHTML = lista.map(e => `
-    <div onclick="incSeleccionarEstudiante('${e.id}','${e.nombre.replace(/'/g,"\\'")}','${e.grado}','${e.seccion}')"
-      style="padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--borde);"
+    <div onclick="discSeleccionarEstudiante('${e.id}')" style="padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--borde);"
       onmouseover="this.style.background='var(--gris-bg)'" onmouseout="this.style.background=''">
       <div style="font-weight:600;">${e.nombre}</div>
       <div style="font-size:11px;color:var(--texto-suave);">${e.grado} — Sección ${e.seccion}</div>
     </div>`).join('');
 }
 
-function incSeleccionarEstudiante(id, nombre, grado, seccion) {
-  _incEstudiante = { id, nombre, grado, seccion };
-  document.getElementById('incBuscar').value = nombre;
-  document.getElementById('incResultados').style.display = 'none';
-  const sel = document.getElementById('incEstudianteSeleccionado');
-  sel.style.display = 'block';
-  sel.textContent = `✅ ${nombre} — ${grado} Sección ${seccion}`;
+async function discSeleccionarEstudiante(id) {
+  const e = _estudiantesCache.find(x => x.id === id);
+  if (!e) return;
+  _discEst = { id: e.id, nombre: e.nombre, grado: e.grado, seccion: e.seccion };
+  document.getElementById('discBuscar').value = e.nombre;
+  document.getElementById('discResultados').style.display = 'none';
+  await discActualizarEstado();
 }
 
-async function incRegistrar() {
-  if (!_incEstudiante) { notif('⚠️ Selecciona un estudiante','warning'); return; }
-  const descripcion = document.getElementById('incDescripcion').value.trim();
-  if (!descripcion) { notif('⚠️ Escribe la descripción','warning'); return; }
-  const tipo = document.getElementById('incTipo').value;
-  const notificarPadre = document.getElementById('incNotifSi').checked;
-  const fecha = getFecha();
-  const hora = new Date().toLocaleTimeString('es-PE', { hour:'2-digit', minute:'2-digit' });
-  // Comprimir y subir foto si existe
-  let fotoBase64 = '';
-  const fotoInput = document.getElementById('incFoto');
-  if (fotoInput.files.length) {
-    try { fotoBase64 = await incComprimirFoto(fotoInput.files[0]); } catch(e) {}
-  }
-  const data = {
-    estudianteId: _incEstudiante.id,
-    estudianteNombre: _incEstudiante.nombre,
-    grado: _incEstudiante.grado,
-    seccion: _incEstudiante.seccion,
-    tipo, descripcion, fecha, hora,
-    profesorNombre: sesion?.nombre || '',
-    profesorUid: sesion?.uid || '',
-    notificarPadre,
-    foto: fotoBase64,
-    createdAt: new Date().toISOString()
+// Contadores del estudiante: faltas del año, del bimestre y tardanzas del bimestre
+async function discCalcularEstado(estudianteId, fechaISO) {
+  const anio = +fechaISO.slice(0, 4);
+  const bim = _discBimestre(fechaISO);
+  const faltas = (await fsQuery('faltas', FB.where('estudianteId', '==', estudianteId))).filter(f => f.anio === anio);
+  const vig = nv => faltas.filter(f => f.nivel === nv && !f.reincidenciaId);
+  let tardanzas = 0;
+  try {
+    const asis = await fsQuery('asistencia', FB.where('estudianteId', '==', estudianteId));
+    const dedup = typeof _dedupeAsistencia === 'function' ? _dedupeAsistencia(asis) : asis;
+    tardanzas = dedup.filter(a => {
+      if (a.estado !== 'tardanza') return false;
+      const p = (a.fecha || '').split('/');
+      if (p.length !== 3 || +p[2] !== anio) return false;
+      const iso = p[2] + '-' + p[1].padStart(2, '0') + '-' + p[0].padStart(2, '0');
+      return _discBimestre(iso) === bim;
+    }).length;
+  } catch (e) {}
+  return {
+    anio, bim, faltas, tardanzas,
+    levesVig: vig('leve'), gravesVig: vig('grave'),
+    levesAnio: faltas.filter(f => f.nivel === 'leve').length,
+    gravesAnio: faltas.filter(f => f.nivel === 'grave').length,
+    muyGravesAnio: faltas.filter(f => f.nivel === 'muy_grave').length,
+    levesBim: faltas.filter(f => f.nivel === 'leve' && f.bimestre === bim).length,
   };
-  try {
-    await fsAdd('incidencias', data);
-    notif('📓 Incidencia registrada correctamente','success');
-    // Limpiar formulario
-    _incEstudiante = null;
-    document.getElementById('incBuscar').value = '';
-    document.getElementById('incDescripcion').value = '';
-    document.getElementById('incFoto').value = '';
-    document.getElementById('incEstudianteSeleccionado').style.display = 'none';
-    document.getElementById('incNotifNo').checked = true;
-    await incCargarEstadisticas();
-    await incCargarHistorial();
-  } catch(e) { console.error(e); notif('❌ Error al registrar: '+(e.message||e.code),'error'); }
 }
 
-function incComprimirFoto(file) {
-  return new Promise((res, rej) => {
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const MAX = 600;
-        let w = img.width, h = img.height;
-        if (w > MAX) { h = h * MAX / w; w = MAX; }
-        if (h > MAX) { w = w * MAX / h; h = MAX; }
-        canvas.width = w; canvas.height = h;
-        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-        res(canvas.toDataURL('image/jpeg', 0.6));
-      };
-      img.onerror = rej;
-      img.src = ev.target.result;
+async function discActualizarEstado() {
+  const box = document.getElementById('discEstSel');
+  if (!_discEst || !box) return;
+  box.style.display = 'block';
+  box.innerHTML = '<div style="font-size:12px;color:var(--texto-suave);">Cargando historial del estudiante…</div>';
+  const fechaISO = document.getElementById('discFecha').value || _discISOHoy();
+  try {
+    _discEstado = await discCalcularEstado(_discEst.id, fechaISO);
+  } catch (e) {
+    console.error(e);
+    box.innerHTML = '<div style="font-size:12px;color:var(--rojo);">❌ No se pudo leer el historial (revisa las reglas de la colección "faltas").</div>';
+    return;
+  }
+  const s = _discEstado;
+  const chip = (txt, n, col) => `<span style="font-size:12px;padding:3px 10px;border-radius:99px;background:${col}18;color:${col};font-weight:700;border:1px solid ${col}44;">${txt}: ${n}</span>`;
+  const avisos = [];
+  if (s.levesVig.length >= 3) avisos.push(`⚠️ Tiene <strong>${s.levesVig.length} faltas leves</strong> sin escalar este año: amerita <strong>falta grave por reincidencia</strong>.`);
+  else if (s.levesVig.length === 2) avisos.push(`ℹ️ Tiene 2 faltas leves este año. Una más amerita falta grave por reincidencia.`);
+  if (s.gravesVig.length >= 3) avisos.push(`⚠️ Tiene <strong>${s.gravesVig.length} faltas graves</strong> sin escalar este año: amerita <strong>falta muy grave</strong> (Reglamento Interno).`);
+  else if (s.gravesVig.length === 2) avisos.push(`ℹ️ Tiene 2 faltas graves este año. Una más amerita falta muy grave (Reglamento Interno).`);
+  if (s.tardanzas > 3) avisos.push(`⏰ Tiene <strong>${s.tardanzas} tardanzas</strong> en el bimestre ${s.bim}: más de 3 injustificadas es falta grave (G3), si se comunicó antes a la familia.`);
+  box.innerHTML = `
+    <div style="background:var(--gris-bg);border:1.5px solid var(--borde);border-radius:10px;padding:10px 12px;">
+      <div style="font-size:14px;font-weight:700;color:var(--texto);margin-bottom:6px;">✅ ${_discEst.nombre} — ${_discEst.grado} "${_discEst.seccion}"</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        ${chip('Leves ' + s.anio, s.levesAnio, DISC_NIVELES.leve.color)}
+        ${chip('Graves ' + s.anio, s.gravesAnio, DISC_NIVELES.grave.color)}
+        ${chip('Muy graves ' + s.anio, s.muyGravesAnio, DISC_NIVELES.muy_grave.color)}
+        ${chip('Leves bimestre ' + s.bim, s.levesBim, '#555')}
+        ${chip('Tardanzas bimestre ' + s.bim, s.tardanzas, '#555')}
+      </div>
+      ${avisos.length ? `<div style="margin-top:8px;font-size:12.5px;line-height:1.5;color:#7b3f00;">${avisos.join('<br>')}</div>` : ''}
+    </div>`;
+}
+
+function _discSeleccion() {
+  const codigos = [...document.querySelectorAll('.disc-chk:checked')].map(c => c.value);
+  const niveles = [...document.querySelectorAll('.disc-chk:checked')].map(c => c.dataset.nivel);
+  const nivel = niveles.sort((a, b) => DISC_NIVELES[b].orden - DISC_NIVELES[a].orden)[0] || null;
+  return { codigos, nivel };
+}
+
+function discOnCheck() {
+  const { codigos, nivel } = _discSeleccion();
+  const otro = document.getElementById('discOtroTexto');
+  if (otro) otro.style.display = codigos.includes('L8') ? 'block' : 'none';
+  // Graves y muy graves: se deriva a Dirección
+  const der = document.querySelector('.disc-med[value="derivacion"]');
+  if (der && (nivel === 'grave' || nivel === 'muy_grave')) der.checked = true;
+  const av = document.getElementById('discAvisoNivel');
+  if (!nivel) { av.style.display = 'none'; return; }
+  const N = DISC_NIVELES[nivel];
+  const msg = nivel === 'leve'
+    ? 'La medida correctiva la aplica el docente. Se comunicará formalmente a la familia.'
+    : nivel === 'grave'
+      ? 'Debe informarse a Dirección en un plazo máximo de 24 horas. Dirección decide las medidas y cita a la familia.'
+      : 'Derivación inmediata a Dirección. Si es acoso o violencia, también debe reportarse en SíseVe.';
+  av.style.display = 'block';
+  av.innerHTML = `<div style="background:${N.bg};border-left:4px solid ${N.color};border-radius:0 8px 8px 0;padding:8px 12px;font-size:12.5px;color:#333;">
+    ${N.icono} Se registrará como <strong style="color:${N.color};">${N.label.toUpperCase()}</strong>. ${msg}</div>`;
+}
+
+function discLimpiarFormulario() {
+  _discEst = null; _discEstado = null;
+  discRenderFormulario();
+}
+
+// ── Registrar ────────────────────────────────────────────────────
+async function discRegistrar() {
+  if (!_discEst) { notif('⚠️ Selecciona un estudiante', 'warning'); return; }
+  const { codigos, nivel } = _discSeleccion();
+  if (!codigos.length) { notif('⚠️ Marca al menos una falta', 'warning'); return; }
+  const otroTexto = (document.getElementById('discOtroTexto')?.value || '').trim();
+  if (codigos.includes('L8') && !otroTexto) { notif('⚠️ Especifica la falta del Reglamento Interno', 'warning'); return; }
+  const hechos = document.getElementById('discHechos').value.trim();
+  if (!hechos) { notif('⚠️ Describe los hechos', 'warning'); return; }
+  const fechaISO = document.getElementById('discFecha').value || _discISOHoy();
+  if (fechaISO > _discISOHoy()) { notif('⚠️ La fecha no puede ser futura', 'warning'); return; }
+  const btn = document.getElementById('discBtnGuardar');
+  btn.disabled = true; btn.textContent = '⏳ Registrando…';
+  try {
+    const estado = await discCalcularEstado(_discEst.id, fechaISO);
+    const data = {
+      estudianteId: _discEst.id, nombre: _discEst.nombre, grado: _discEst.grado, seccion: _discEst.seccion,
+      turno: document.getElementById('discTurno').value,
+      area: document.getElementById('discArea').value.trim(),
+      fecha: _discIsoADMY(fechaISO), fechaISO, anio: +fechaISO.slice(0, 4), bimestre: _discBimestre(fechaISO),
+      hora: document.getElementById('discHora').value || '',
+      nivel, codigos, otroTexto: codigos.includes('L8') ? otroTexto : '',
+      medidas: [...document.querySelectorAll('.disc-med:checked')].map(c => c.value),
+      hechos, descargo: document.getElementById('discDescargo').value.trim(),
+      reportadoUid: sesion?.uid || '', reportadoNombre: sesion?.nombre || '', reportadoRol: sesion?.rol || '',
+      origen: 'manual', relacionadas: [], reincidenciaId: null,
+      pendienteDireccion: nivel !== 'leve',
+      notificarPadre: true,
+      createdAt: new Date().toISOString(),
     };
-    reader.onerror = rej;
-    reader.readAsDataURL(file);
-  });
+    // Si se marcó G1 a mano, se vinculan las faltas leves vigentes
+    if (codigos.includes('G1') && estado.levesVig.length) data.relacionadas = estado.levesVig.map(f => f.id);
+    const nuevoId = await fsAdd('faltas', data);
+    if (data.relacionadas.length) {
+      await Promise.all(data.relacionadas.map(id => fsUpdate('faltas', id, { reincidenciaId: nuevoId })));
+    }
+    notif(`✅ ${DISC_NIVELES[nivel].label} registrada — ${_discEst.nombre}`, 'success');
+    const est = { ..._discEst };
+    discLimpiarFormulario();
+    await discCargarAnio();
+    await discRevisarReincidencia(est, fechaISO, nuevoId);
+  } catch (e) {
+    console.error(e);
+    notif('❌ No se pudo registrar la falta', 'error');
+  }
+  btn.disabled = false; btn.textContent = '⚖️ Registrar falta';
 }
 
-async function incCargarEstadisticas() {
-  const sel = document.getElementById('incMesFiltro');
-  if (!sel) return;
-  const [anio, mes] = sel.value.split('-').map(Number);
-  const primerDia = new Date(anio, mes-1, 1).toLocaleDateString('es-PE');
-  const ultimoDia = new Date(anio, mes, 0).toLocaleDateString('es-PE');
+// Después de registrar: revisar si ya alcanzó 3 leves / 3 graves
+async function discRevisarReincidencia(est, fechaISO, ultimaId) {
+  const s = await discCalcularEstado(est.id, fechaISO);
+  const ultima = s.faltas.find(f => f.id === ultimaId);
+  if (s.levesVig.length >= 3) {
+    discMostrarAlerta(est, 'leve', s.levesVig, fechaISO);
+  } else if (s.gravesVig.length >= 3) {
+    discMostrarAlerta(est, 'grave', s.gravesVig, fechaISO);
+  } else if (ultima?.nivel === 'leve' && s.levesBim >= 3) {
+    notif(`⚠️ ${est.nombre} tiene ${s.levesBim} faltas leves en el bimestre: Dirección debe evaluar suspensión (hasta 3 días hábiles).`, 'warning');
+  }
+}
+
+function discMostrarAlerta(est, nivelOrigen, lista, fechaISO) {
+  const destino = nivelOrigen === 'leve' ? 'grave' : 'muy_grave';
+  const O = DISC_NIVELES[nivelOrigen], D = DISC_NIVELES[destino];
+  const base = nivelOrigen === 'leve'
+    ? 'Según el D.S. N.° 021-2026-MINEDU (num. 7.3.1 b), incurrir en tres o más faltas leves registradas e informadas en el año escolar constituye <strong>falta grave por reincidencia</strong>.'
+    : 'Según el Reglamento Interno de la IE, tres faltas graves en el año escolar se registran como <strong>falta muy grave</strong>. <em>(El decreto no establece esta regla.)</em>';
+  const modal = document.getElementById('modalDiscAlerta');
+  document.getElementById('discAlertaContenido').innerHTML = `
+    <div style="text-align:center;font-size:40px;line-height:1;">🚨</div>
+    <div style="text-align:center;font-size:16px;font-weight:800;color:${D.color};margin:8px 0 4px;">${est.nombre} ya tiene ${lista.length} ${O.corto.toLowerCase() === 'leve' ? 'faltas leves' : 'faltas graves'}</div>
+    <div style="text-align:center;font-size:12px;color:var(--texto-suave);margin-bottom:12px;">${est.grado} "${est.seccion}" · Año ${fechaISO.slice(0, 4)}</div>
+    <div style="background:${D.bg};border-left:4px solid ${D.color};border-radius:0 8px 8px 0;padding:10px 12px;font-size:13px;line-height:1.5;margin-bottom:12px;">${base}</div>
+    <div style="font-size:11px;font-weight:700;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Faltas acumuladas</div>
+    <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:14px;">
+      ${lista.map(f => `<div style="font-size:12px;background:${O.bg};border-radius:6px;padding:6px 8px;">${f.fecha} — ${f.codigos.map(_discTexto).join(' · ')}</div>`).join('')}
+    </div>
+    <div style="font-size:12px;color:var(--texto-suave);margin-bottom:12px;">Antes de confirmar, verifica que las faltas anteriores fueron informadas a la familia. La medida la decide Dirección.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="discBtnEscalar" onclick="discEscalar('${est.id}','${nivelOrigen}','${fechaISO}')" style="flex:1;min-width:180px;padding:11px;background:${D.color};color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;">${D.icono} Registrar como ${D.label.toLowerCase()}</button>
+      <button onclick="document.getElementById('modalDiscAlerta').classList.remove('open')" class="btn btn-ghost">Ahora no</button>
+    </div>`;
+  modal.classList.add('open');
+}
+
+async function discEscalar(estudianteId, nivelOrigen, fechaISO) {
+  const btn = document.getElementById('discBtnEscalar');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Registrando…'; }
   try {
-    // 1 sola consulta por mes — todo el análisis en cliente
-    const docs = await fsQuery('incidencias', FB.where('createdAt','>=',new Date(anio,mes-1,1).toISOString()), FB.where('createdAt','<',new Date(anio,mes,1).toISOString()));
-    _incDatos = docs;
-    incRenderStats(docs);
-    incRenderGrafTipo(docs);
-    incRenderTopAlumnos(docs);
-    incRenderMapaCalor(docs);
-  } catch(e) { console.error(e); }
+    const e = _estudiantesCache.find(x => x.id === estudianteId) || await fsGet('estudiantes', estudianteId);
+    const s = await discCalcularEstado(estudianteId, fechaISO);
+    const lista = nivelOrigen === 'leve' ? s.levesVig : s.gravesVig;
+    if (lista.length < 3) { notif('ℹ️ Ya no hay 3 faltas pendientes de escalar', 'info'); document.getElementById('modalDiscAlerta').classList.remove('open'); return; }
+    const destino = nivelOrigen === 'leve' ? 'grave' : 'muy_grave';
+    const codigo = nivelOrigen === 'leve' ? 'G1' : 'MR';
+    const hoyISO = _discISOHoy();
+    const ahora = new Date();
+    const data = {
+      estudianteId, nombre: e.nombre, grado: e.grado, seccion: e.seccion,
+      turno: '', area: '',
+      fecha: _discIsoADMY(hoyISO), fechaISO: hoyISO, anio: +hoyISO.slice(0, 4), bimestre: _discBimestre(hoyISO),
+      hora: String(ahora.getHours()).padStart(2, '0') + ':' + String(ahora.getMinutes()).padStart(2, '0'),
+      nivel: destino, codigos: [codigo], otroTexto: '',
+      medidas: ['derivacion'],
+      hechos: `Reincidencia: ${lista.length} faltas ${nivelOrigen === 'leve' ? 'leves' : 'graves'} registradas en el año escolar (${lista.map(f => f.fecha).join(', ')}).`,
+      descargo: '',
+      reportadoUid: sesion?.uid || '', reportadoNombre: sesion?.nombre || '', reportadoRol: sesion?.rol || '',
+      origen: 'reincidencia', relacionadas: lista.map(f => f.id), reincidenciaId: null,
+      pendienteDireccion: true, notificarPadre: true,
+      createdAt: ahora.toISOString(),
+    };
+    const nuevoId = await fsAdd('faltas', data);
+    await Promise.all(lista.map(f => fsUpdate('faltas', f.id, { reincidenciaId: nuevoId })));
+    document.getElementById('modalDiscAlerta').classList.remove('open');
+    notif(`${DISC_NIVELES[destino].icono} Registrada ${DISC_NIVELES[destino].label.toLowerCase()} por reincidencia — ${e.nombre}`, 'success');
+    await discCargarAnio();
+    // Una falta grave por reincidencia puede completar 3 graves
+    if (destino === 'grave') {
+      const s2 = await discCalcularEstado(estudianteId, hoyISO);
+      if (s2.gravesVig.length >= 3) discMostrarAlerta({ id: estudianteId, nombre: e.nombre, grado: e.grado, seccion: e.seccion }, 'grave', s2.gravesVig, hoyISO);
+    }
+  } catch (err) {
+    console.error(err);
+    notif('❌ No se pudo registrar la reincidencia', 'error');
+    if (btn) { btn.disabled = false; btn.textContent = 'Reintentar'; }
+  }
 }
 
-function incRenderStats(docs) {
-  const cont = document.getElementById('incStats');
+// ── Alertas, resumen e historial ─────────────────────────────────
+function _discAgruparPorEstudiante(lista) {
+  const m = new Map();
+  for (const f of lista) {
+    if (!m.has(f.estudianteId)) m.set(f.estudianteId, { id: f.estudianteId, nombre: f.nombre, grado: f.grado, seccion: f.seccion, faltas: [] });
+    m.get(f.estudianteId).faltas.push(f);
+  }
+  return [...m.values()];
+}
+
+function discRenderAlertas() {
+  const cont = document.getElementById('discAlertas');
   if (!cont) return;
-  const total = docs.length;
-  const conductas = docs.filter(d=>d.tipo==='conducta').length;
-  const notif_ = docs.filter(d=>d.notificarPadre).length;
-  const gradoMax = incMaxGrupo(docs,'grado');
-  cont.innerHTML = [
-    { num: total, label: 'Total incidencias', color:'#E53935', icono:'📓' },
-    { num: conductas, label: 'Por conducta', color:'#F57C00', icono:'🔴' },
-    { num: notif_, label: 'Notificadas al padre', color:'#1565C0', icono:'📲' },
-    { num: gradoMax||'—', label: 'Grado más incidencias', color:'#6A1B9A', icono:'🏫' },
-  ].map(s=>`
-    <div style="background:var(--gris-bg);border:1px solid var(--borde);border-radius:12px;padding:16px;text-align:center;">
-      <div style="font-size:22px;margin-bottom:6px;">${s.icono}</div>
-      <div style="font-size:26px;font-weight:800;color:${s.color};line-height:1;">${s.num}</div>
-      <div style="font-size:11px;color:var(--texto-suave);margin-top:4px;">${s.label}</div>
+  const hoyISO = _discISOHoy(), bim = _discBimestre(hoyISO);
+  const items = [];
+  for (const g of _discAgruparPorEstudiante(_discVisibles())) {
+    const lv = g.faltas.filter(f => f.nivel === 'leve' && !f.reincidenciaId);
+    const gv = g.faltas.filter(f => f.nivel === 'grave' && !f.reincidenciaId);
+    const lb = g.faltas.filter(f => f.nivel === 'leve' && f.bimestre === bim).length;
+    if (lv.length >= 3) items.push({ g, tipo: 'leve', n: lv.length, txt: `${lv.length} faltas leves → amerita FALTA GRAVE` , col: DISC_NIVELES.grave.color });
+    if (gv.length >= 3) items.push({ g, tipo: 'grave', n: gv.length, txt: `${gv.length} faltas graves → amerita FALTA MUY GRAVE (RI)`, col: DISC_NIVELES.muy_grave.color });
+    if (lb >= 3) items.push({ g, tipo: null, txt: `${lb} faltas leves en el bimestre ${bim} → evaluar suspensión`, col: '#555' });
+  }
+  if (!items.length) { cont.innerHTML = '<div style="font-size:13px;color:var(--texto-suave);padding:4px;">✅ No hay estudiantes con reincidencia pendiente.</div>'; return; }
+  cont.innerHTML = items.map(it => `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-left:4px solid ${it.col};background:${it.col}10;border-radius:0 8px 8px 0;padding:8px 12px;margin-bottom:6px;">
+      <div><div style="font-size:13px;font-weight:700;">${it.g.nombre} — ${it.g.grado} "${it.g.seccion}"</div>
+      <div style="font-size:12px;color:${it.col};font-weight:600;">${it.txt}</div></div>
+      ${it.tipo ? `<button class="btn btn-sm" style="background:${it.col};color:#fff;" onclick="discAbrirAlerta('${it.g.id}','${it.tipo}')">Revisar</button>` : ''}
     </div>`).join('');
 }
 
-function incMaxGrupo(docs, campo) {
-  const cnt = {}; docs.forEach(d=>{ cnt[d[campo]]=(cnt[d[campo]]||0)+1; });
-  return Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
+async function discAbrirAlerta(estudianteId, nivelOrigen) {
+  const e = _estudiantesCache.find(x => x.id === estudianteId) || await fsGet('estudiantes', estudianteId);
+  if (!e) return;
+  const hoyISO = _discISOHoy();
+  const s = await discCalcularEstado(estudianteId, hoyISO);
+  const lista = nivelOrigen === 'leve' ? s.levesVig : s.gravesVig;
+  if (lista.length < 3) { notif('ℹ️ Ya fue atendido', 'info'); await discCargarAnio(); return; }
+  discMostrarAlerta({ id: estudianteId, nombre: e.nombre, grado: e.grado, seccion: e.seccion }, nivelOrigen, lista, hoyISO);
 }
 
-function incRenderGrafTipo(docs) {
-  const cont = document.getElementById('incGrafTipo');
+function discRenderStats() {
+  const cont = document.getElementById('discStats');
   if (!cont) return;
-  const tipos = Object.keys(_incTipos);
-  const max = Math.max(...tipos.map(t=>docs.filter(d=>d.tipo===t).length),1);
-  cont.innerHTML = tipos.map(t=>{
-    const cnt = docs.filter(d=>d.tipo===t).length;
-    const pct = Math.round(cnt/max*100);
-    const { label, color, bg, icono } = _incTipos[t];
-    return `<div style="margin-bottom:8px;">
-      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
-        <span>${icono} ${label}</span><span style="font-weight:700;color:${color};">${cnt}</span>
+  const vis = _discVisibles();
+  const cuenta = nv => vis.filter(f => f.nivel === nv).length;
+  const pend = vis.filter(f => f.pendienteDireccion).length;
+  const card = (num, label, col, ic) => `<div style="background:${col}12;border:1px solid ${col}33;border-radius:10px;padding:12px;text-align:center;">
+    <div style="font-size:22px;">${ic}</div><div style="font-size:24px;font-weight:800;color:${col};">${num}</div>
+    <div style="font-size:11px;color:var(--texto-suave);font-weight:600;">${label}</div></div>`;
+  const top = _discAgruparPorEstudiante(vis)
+    .map(g => ({ ...g, peso: g.faltas.reduce((a, f) => a + DISC_NIVELES[f.nivel].orden, 0) }))
+    .sort((a, b) => b.peso - a.peso).slice(0, 5);
+  cont.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px;">
+      ${card(cuenta('leve'), 'Faltas leves', DISC_NIVELES.leve.color, '🟡')}
+      ${card(cuenta('grave'), 'Faltas graves', DISC_NIVELES.grave.color, '🟠')}
+      ${card(cuenta('muy_grave'), 'Faltas muy graves', DISC_NIVELES.muy_grave.color, '🔴')}
+      ${card(pend, 'Pendientes de Dirección', '#1565C0', '⏳')}
+    </div>
+    ${top.length ? `<div style="font-size:11px;font-weight:700;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Estudiantes con más faltas</div>
+    ${top.map(g => `<div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid var(--borde);">
+      <span>${g.nombre} <span style="color:var(--texto-suave);font-size:11px;">${g.grado} "${g.seccion}"</span></span>
+      <span>${['leve', 'grave', 'muy_grave'].map(nv => { const n = g.faltas.filter(f => f.nivel === nv).length; return n ? `<span style="color:${DISC_NIVELES[nv].color};font-weight:700;margin-left:8px;">${DISC_NIVELES[nv].icono}${n}</span>` : ''; }).join('')}</span>
+    </div>`).join('')}` : ''}`;
+}
+
+function discRenderHistorial() {
+  const cont = document.getElementById('discHistorial');
+  if (!cont) return;
+  const q = (document.getElementById('discFiltroTexto')?.value || '').trim().toLowerCase();
+  const nv = document.getElementById('discFiltroNivel')?.value || '';
+  const est = document.getElementById('discFiltroEstado')?.value || '';
+  let lista = _discVisibles();
+  if (q) lista = lista.filter(f => (f.nombre || '').toLowerCase().includes(q));
+  if (nv) lista = lista.filter(f => f.nivel === nv);
+  if (est === 'pendiente') lista = lista.filter(f => f.pendienteDireccion);
+  if (!lista.length) { cont.innerHTML = '<div style="font-size:13px;color:var(--texto-suave);padding:8px;">Sin faltas registradas.</div>'; return; }
+  cont.innerHTML = lista.slice(0, 100).map(f => {
+    const N = DISC_NIVELES[f.nivel] || DISC_NIVELES.leve;
+    const medidas = (f.medidas || []).map(m => (DISC_MEDIDAS.find(x => x.c === m) || {}).t || m).join(' · ');
+    return `<div style="background:${N.bg};border:1px solid ${N.color}33;border-left:4px solid ${N.color};border-radius:10px;padding:10px 14px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+        <div>
+          <div style="font-size:13px;font-weight:700;">${f.nombre} — ${f.grado} "${f.seccion}"</div>
+          <div style="font-size:11px;color:var(--texto-suave);margin-top:2px;">${f.fecha} ${f.hora || ''} · Bim. ${f.bimestre} · ${f.reportadoNombre || ''} (${DISC_ROLES[f.reportadoRol] || 'Otro'})${f.area ? ' · ' + f.area : ''}</div>
+        </div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+          <span style="font-size:11px;padding:2px 8px;border-radius:99px;background:${N.color};color:#fff;font-weight:700;">${N.icono} ${N.corto}</span>
+          ${f.origen === 'reincidencia' ? '<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:#6c3483;color:#fff;font-weight:700;">🔁 Reincidencia</span>' : ''}
+          ${f.reincidenciaId ? '<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:#7f8c8d;color:#fff;font-weight:700;">Acumulada</span>' : ''}
+          ${f.pendienteDireccion ? '<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:#1565C0;color:#fff;font-weight:700;">⏳ Dirección</span>' : ''}
+        </div>
       </div>
-      <div style="height:8px;background:${bg};border-radius:99px;overflow:hidden;">
-        <div style="height:100%;width:${pct}%;background:${color};border-radius:99px;transition:width .5s;"></div>
+      <div style="font-size:12.5px;margin-top:6px;line-height:1.45;">${(f.codigos || []).map(c => '• ' + _discTexto(c) + (c === 'L8' && f.otroTexto ? ' — ' + f.otroTexto : '')).join('<br>')}</div>
+      <div style="font-size:12.5px;color:#444;margin-top:6px;line-height:1.45;"><strong>Hechos:</strong> ${f.hechos || ''}</div>
+      ${f.descargo ? `<div style="font-size:12.5px;color:#444;margin-top:4px;"><strong>Descargo:</strong> ${f.descargo}</div>` : ''}
+      ${medidas ? `<div style="font-size:12px;color:#444;margin-top:4px;"><strong>Medida:</strong> ${medidas}</div>` : ''}
+      ${f.atendidoPor ? `<div style="font-size:12px;color:#1e8449;margin-top:4px;">✅ Atendido por ${f.atendidoPor} — ${f.atendidoNota || ''}</div>` : ''}
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+        <button class="btn btn-ghost btn-sm" onclick="discImprimir('${f.id}')">🖨 Imprimir boleta</button>
+        ${_discPuedeEditar() && f.pendienteDireccion ? `<button class="btn btn-sm" style="background:#1565C0;color:#fff;" onclick="discMarcarAtendido('${f.id}')">✅ Marcar atendido</button>` : ''}
+        ${_discPuedeEditar() ? `<button class="btn btn-ghost btn-sm" style="color:var(--rojo);" onclick="discEliminar('${f.id}')">🗑 Eliminar</button>` : ''}
       </div>
     </div>`;
   }).join('');
 }
 
-function incRenderTopAlumnos(docs) {
-  const cont = document.getElementById('incTopAlumnos');
-  if (!cont) return;
-  const cnt = {}; const info = {};
-  docs.forEach(d=>{ cnt[d.estudianteId]=(cnt[d.estudianteId]||0)+1; info[d.estudianteId]=d; });
-  const top = Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  const max = top[0]?.[1]||1;
-  cont.innerHTML = top.length ? top.map(([id,n],i)=>{
-    const d = info[id];
-    const pct = Math.round(n/max*100);
-    return `<div style="margin-bottom:8px;">
-      <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px;">
-        <span style="font-weight:600;">${i+1}. ${d.estudianteNombre}</span>
-        <span style="font-weight:700;color:#E53935;">${n}</span>
-      </div>
-      <div style="font-size:10px;color:var(--texto-suave);margin-bottom:3px;">${d.grado} — Sección ${d.seccion}</div>
-      <div style="height:6px;background:#FFEBEE;border-radius:99px;overflow:hidden;">
-        <div style="height:100%;width:${pct}%;background:#E53935;border-radius:99px;"></div>
-      </div>
-    </div>`;
-  }).join('') : '<div style="font-size:13px;color:var(--texto-suave);padding:8px 0;">Sin datos este mes.</div>';
-}
-
-function incRenderMapaCalor(docs) {
-  const cont = document.getElementById('incMapaCalor');
-  if (!cont) return;
-  const grados = [...new Set(docs.map(d=>d.grado))].sort();
-  const secciones = [...new Set(docs.map(d=>d.seccion))].sort();
-  if (!grados.length) { cont.innerHTML='<div style="font-size:13px;color:var(--texto-suave);">Sin datos.</div>'; return; }
-  const max = Math.max(...grados.flatMap(g=>secciones.map(s=>docs.filter(d=>d.grado===g&&d.seccion===s).length)),1);
-  const hdr = `<tr><th style="padding:6px 10px;font-size:11px;color:var(--texto-suave);">Grado/Sec</th>${secciones.map(s=>`<th style="padding:6px 10px;font-size:11px;color:var(--texto-suave);">Sec ${s}</th>`).join('')}</tr>`;
-  const rows = grados.map(g=>`<tr><td style="padding:6px 10px;font-size:12px;font-weight:700;">${g}</td>${secciones.map(s=>{
-    const n=docs.filter(d=>d.grado===g&&d.seccion===s).length;
-    const int=Math.round(n/max*255);
-    const bg=n===0?'#f5f5f5':`rgba(229,57,53,${(n/max*.7+.1).toFixed(2)})`;
-    const col=n/max>.5?'#fff':'#333';
-    return `<td style="padding:6px 10px;text-align:center;font-size:13px;font-weight:700;background:${bg};color:${col};border-radius:6px;">${n||'—'}</td>`;
-  }).join('')}</tr>`).join('');
-  cont.innerHTML = `<table style="width:100%;border-collapse:separate;border-spacing:4px;">${hdr}${rows}</table>`;
-}
-
-async function incCargarHistorial() {
-  const cont = document.getElementById('incHistorial');
-  if (!cont) return;
-  cont.innerHTML = '<div style="font-size:13px;color:var(--texto-suave);padding:8px;">Cargando...</div>';
+async function discMarcarAtendido(id) {
+  const nota = prompt('Medida decidida por Dirección (ej.: reunión con la familia, suspensión de 2 días, compromiso firmado):');
+  if (nota === null) return;
   try {
-    const docs = await fsQuery('incidencias', FB.orderBy('createdAt','desc'), FB.limit(20));
-    if (!docs.length) { cont.innerHTML='<div style="font-size:13px;color:var(--texto-suave);padding:8px;">Sin incidencias registradas.</div>'; return; }
-    cont.innerHTML = docs.map(d=>{
-      const t = _incTipos[d.tipo]||_incTipos.otro;
-      return `<div style="background:${t.bg};border:1px solid ${t.color}33;border-left:4px solid ${t.color};border-radius:10px;padding:12px 14px;">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
-          <div>
-            <div style="font-size:13px;font-weight:700;color:var(--texto);">${t.icono} ${d.estudianteNombre} — ${d.grado} Sec. ${d.seccion}</div>
-            <div style="font-size:11px;color:var(--texto-suave);margin-top:2px;">${d.fecha} ${d.hora} · Prof. ${d.profesorNombre}</div>
-          </div>
-          <div style="display:flex;gap:6px;align-items:center;">
-            <span style="font-size:11px;padding:2px 8px;border-radius:99px;background:${t.color};color:#fff;font-weight:600;">${t.label}</span>
-            ${d.notificarPadre?'<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:#1565C0;color:#fff;font-weight:600;">📲 Padre notificado</span>':'<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:#546E7A22;color:#546E7A;font-weight:600;">🔒 Interno</span>'}
-          </div>
-        </div>
-        <div style="font-size:13px;color:var(--texto);margin-top:8px;line-height:1.5;">${d.descripcion}</div>
-        ${d.foto?`<img src="${d.foto}" style="margin-top:8px;max-width:100%;max-height:180px;border-radius:8px;object-fit:cover;" alt="Evidencia">`:''}
-      </div>`;
-    }).join('');
-  } catch(e) { cont.innerHTML='<div style="font-size:13px;color:var(--texto-suave);padding:8px;">Error al cargar historial.</div>'; }
+    await fsUpdate('faltas', id, { pendienteDireccion: false, atendidoPor: sesion?.nombre || 'Dirección', atendidoNota: nota.trim(), atendidoEn: new Date().toISOString() });
+    notif('✅ Marcado como atendido', 'success');
+    await discCargarAnio();
+  } catch (e) { notif('❌ No se pudo actualizar', 'error'); }
 }
 
+async function discEliminar(id) {
+  const f = _discFaltasAnio.find(x => x.id === id);
+  if (!f) return;
+  let msg = `¿Eliminar esta falta de ${f.nombre} (${f.fecha})?`;
+  if (f.reincidenciaId) msg += '\n\nOJO: esta falta ya se usó para una reincidencia. Elimina primero la falta de reincidencia.';
+  if (f.reincidenciaId) { alert(msg); return; }
+  if (!confirm(msg)) return;
+  try {
+    // Si era una reincidencia, las faltas acumuladas vuelven a contar
+    await Promise.all((f.relacionadas || []).map(rid => fsUpdate('faltas', rid, { reincidenciaId: null })));
+    await fsDelete('faltas', id);
+    notif('🗑 Falta eliminada', 'info');
+    await discCargarAnio();
+  } catch (e) { notif('❌ No se pudo eliminar', 'error'); }
+}
+
+// ── Impresión de la boleta (mismo formato que la boleta física) ──
+function discImprimir(id) {
+  const f = _discFaltasAnio.find(x => x.id === id);
+  if (!f) return;
+  const marca = (c) => (f.codigos || []).includes(c) ? '☒' : '☐';
+  const col = (nv, titulo) => `<td class="col"><div class="th th-${nv}">${titulo}</div>${DISC_FALTAS[nv].filter(x => !x.soloSistema || (f.codigos || []).includes(x.c)).map(x =>
+    `<div class="it">${marca(x.c)} ${x.t}${x.c === 'L8' && f.otroTexto ? ' <u>' + f.otroTexto + '</u>' : ''}</div>`).join('')}</td>`;
+  const med = DISC_MEDIDAS.map(m => `<span class="med">${(f.medidas || []).includes(m.c) ? '☒' : '☐'} ${m.t}</span>`).join('');
+  const logo = new URL('logo.jpeg', location.href).href;
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Boleta disciplinaria — ${f.nombre}</title><style>
+    @page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;font-size:11px;color:#111;margin:0}
+    .b{border:2px solid #c0392b;border-radius:6px;padding:8px}
+    .h{display:flex;align-items:center;gap:10px;justify-content:center;text-align:center;margin-bottom:6px}
+    .h img{width:54px;height:54px;object-fit:contain}.h1{color:#c0392b;font-weight:800;font-size:14px}.h2{font-style:italic;font-weight:700;color:#c0392b}.h3{font-weight:800;font-size:13px;color:#1a3c6e}
+    table{width:100%;border-collapse:collapse}td{border:1px solid #999;padding:4px 6px;vertical-align:top}
+    .lbl{font-weight:700;font-size:10px}.col{width:33.3%;padding:0}.th{font-weight:800;text-align:center;padding:5px;font-size:11px}
+    .th-leve{background:#d6eaf8}.th-grave{background:#fadbd8}.th-muy_grave{background:#f5cba7}
+    .it{padding:3px 6px;line-height:1.3}.med{display:inline-block;margin-right:14px}table{table-layout:fixed}
+    .firmas{display:flex;justify-content:space-around;margin-top:46px;text-align:center}.firmas div{border-top:1px solid #000;width:22%;padding-top:4px;font-size:10px}
+  </style></head><body><div class="b">
+    <div class="h"><img src="${logo}" onerror="this.style.display='none'"><div>
+      <div class="h1">I.E. N.° 0148 "MAESTRO VÍCTOR RAÚL HAYA DE LA TORRE"</div>
+      <div class="h2">"SER EL MEJOR, ES LO PRIMERO"</div>
+      <div class="h3">BOLETA DE REGISTRO DE INCIDENCIA DISCIPLINARIA (D.S. N.° 021-2026-MINEDU)</div></div></div>
+    <table>
+      <tr><td colspan="2"><span class="lbl">ESTUDIANTE:</span> ${f.nombre}</td><td><span class="lbl">GRADO/SECCIÓN:</span> ${f.grado} "${f.seccion}"</td><td><span class="lbl">TURNO:</span> ${f.turno === 'M' ? '☒' : '☐'} M ${f.turno === 'T' ? '☒' : '☐'} T</td></tr>
+      <tr><td colspan="2"><span class="lbl">DOCENTE / AUXILIAR / OTRO (LO REPORTA):</span> ${f.reportadoNombre || ''} (${DISC_ROLES[f.reportadoRol] || 'Otro'})</td><td><span class="lbl">ÁREA/LUGAR:</span> ${f.area || ''}</td><td><span class="lbl">FECHA:</span> ${f.fecha} &nbsp; <span class="lbl">HORA:</span> ${f.hora || ''}</td></tr>
+    </table>
+    <table style="margin-top:-1px"><tr>${col('leve', 'A. FALTAS LEVES (Atención Docente)')}${col('grave', 'B. FALTAS GRAVES (Reportar a Dirección 24h)')}${col('muy_grave', 'C. FALTAS MUY GRAVES (Derivación Inmediata)')}</tr></table>
+    <table style="margin-top:-1px"><tr><td><span class="lbl">MEDIDA ADOPTADA:</span> ${med}</td></tr>
+      <tr><td style="min-height:60px;height:60px"><span class="lbl">OBSERVACIONES / DESCRIPCIÓN DE LOS HECHOS:</span> ${f.hechos || ''}</td></tr>
+      ${f.descargo ? `<tr><td><span class="lbl">VERSIÓN DEL ESTUDIANTE (DESCARGO):</span> ${f.descargo}</td></tr>` : ''}
+      ${f.atendidoPor ? `<tr><td><span class="lbl">DECISIÓN DE DIRECCIÓN:</span> ${f.atendidoNota || ''} — ${f.atendidoPor}</td></tr>` : ''}
+    </table>
+    <div class="firmas"><div>Quien reporta</div><div>Estudiante</div><div>Padre / Madre / Apoderado</div><div>Dirección</div></div>
+  </div></body></html>`;
+  const ifr = document.createElement('iframe');
+  ifr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  document.body.appendChild(ifr);
+  const d = ifr.contentWindow.document;
+  d.open(); d.write(html); d.close();
+  const imprimir = () => { try { ifr.contentWindow.focus(); ifr.contentWindow.print(); } catch (e) {} setTimeout(() => ifr.remove(), 60000); };
+  const img = d.querySelector('img');
+  if (img && !img.complete) { img.onload = img.onerror = imprimir; setTimeout(imprimir, 2500); } else setTimeout(imprimir, 300);
+}
+
+// ── Vista del apoderado ──────────────────────────────────────────
+async function discCargarParaPadre(hijos) {
+  const mapa = {};
+  for (const h of hijos) {
+    try {
+      const docs = await fsQuery('faltas', FB.where('estudianteId', '==', h.id));
+      docs.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      if (docs.length) mapa[h.id] = docs.slice(0, 10);
+    } catch (e) {}
+  }
+  return mapa;
+}
+function discHtmlPadre(docs) {
+  if (!docs || !docs.length) return '';
+  return `<div style="margin-top:14px;border-top:1px solid var(--borde);padding-top:12px;">
+    <div style="font-size:10px;font-weight:700;color:#C0392B;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">⚖️ Registro disciplinario</div>
+    ${docs.map(f => {
+      const N = DISC_NIVELES[f.nivel] || DISC_NIVELES.leve;
+      const medidas = (f.medidas || []).map(m => (DISC_MEDIDAS.find(x => x.c === m) || {}).t || m).join(' · ');
+      return `<div style="background:${N.bg};border-left:3px solid ${N.color};border-radius:0 8px 8px 0;padding:10px 12px;margin-bottom:6px;">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap;">
+          <span style="font-size:11px;padding:2px 8px;border-radius:99px;background:${N.color};color:#fff;font-weight:600;">${N.icono} ${N.label}</span>
+          <span style="font-size:10px;color:${N.color};">${f.fecha} ${f.hora || ''}</span>
+        </div>
+        <div style="font-size:13px;color:#333;line-height:1.5;">${(f.codigos || []).map(c => _discTexto(c) + (c === 'L8' && f.otroTexto ? ' — ' + f.otroTexto : '')).join('<br>')}</div>
+        ${medidas ? `<div style="font-size:11px;color:#555;margin-top:4px;">Medida: ${medidas}</div>` : ''}
+        ${f.nivel !== 'leve' ? '<div style="font-size:11px;color:#555;margin-top:4px;">Dirección se comunicará con usted para una reunión.</div>' : ''}
+      </div>`;
+    }).join('')}
+    <div style="font-size:10px;color:#888;">Puede solicitar copia de la boleta completa en Dirección.</div>
+  </div>`;
+}
 
 // ══ MÓDULO PERMISOS AL BAÑO ══
 const PERM_LIMITE = 3; // Alerta si supera este número
@@ -4590,14 +5015,18 @@ async function importProcesar() {
     for (let i=0; i<rows.length; i++) {
       const row = rows[i];
       const nombre = (row[0]||'').toString().trim();
-      const dniPadre = (row[1]||'').toString().trim().replace(/\D/g,'');
+      // FIX-DNI: Excel borra los ceros iniciales de los DNI (01234567 → 1234567) y el filtro
+      // anterior eliminaba las letras de los carnets de extranjería. Se conservan letras y
+      // dígitos, y un DNI numérico de menos de 8 cifras se completa con ceros a la izquierda.
+      let dniPadre = (row[1]||'').toString().trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+      if (/^\d{1,7}$/.test(dniPadre)) dniPadre = dniPadre.padStart(8,'0');
       const telRaw = (row[2]||'').toString().trim().replace(/\D/g,'');
       const telefono = telRaw ? '51'+telRaw : '';
       if (!nombre || !dniPadre) { errores++; continue; }
       try {
         // Verificar duplicado en Firestore directamente
         const existe = await fsQuery('estudiantes',
-          FB.where('nombre','==',nombre),
+          FB.where('nombre','==',window._limpiarTexto(nombre)), // FIX: mismo formato con el que se guarda
           FB.where('grado','==',grado),
           FB.where('seccion','==',seccion)
         );
