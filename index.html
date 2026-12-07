@@ -908,39 +908,137 @@ tr.row-alerta{background:#ffe8e8;border-left:3px solid var(--rojo);}
 
       <div id="panel_incidencias" class="hide">
         <!-- ══ MÓDULO DISCIPLINA ESCOLAR (D.S. N.° 021-2026-MINEDU) ══ -->
-        <div class="card" style="margin-bottom:18px;">
-          <div class="card-header" style="flex-wrap:wrap;gap:6px;">
-            <span class="card-title">⚖️ Boleta de Registro de Incidencia Disciplinaria</span>
-            <span style="font-size:11px;color:var(--texto-suave);font-weight:600;">D.S. N.° 021-2026-MINEDU</span>
+        <style>
+          .dz{--dz-rojo:#e8000d;--dz-osc:#7b1f18;}
+          .dz *{box-sizing:border-box;}
+          .dz-hero{position:relative;overflow:hidden;background:linear-gradient(135deg,#7b1f18 0%,#b00008 55%,#e8000d 100%);color:#fff;border-radius:20px;padding:22px 24px;margin-bottom:16px;box-shadow:0 12px 32px rgba(176,0,8,.25);}
+          .dz-hero::before{content:'';position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.08);}
+          .dz-hero::after{content:'';position:absolute;right:70px;bottom:-90px;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.06);}
+          .dz-hero-top{position:relative;z-index:1;display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+          .dz-hero-ic{width:52px;height:52px;border-radius:16px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;}
+          .dz-hero h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.2px;}
+          .dz-hero p{margin:3px 0 0;font-size:13px;opacity:.85;}
+          .dz-badge-dec{margin-left:auto;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);padding:6px 12px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.3px;}
+          .dz-tabs{display:flex;gap:6px;background:#fff;padding:6px;border-radius:16px;border:1px solid var(--borde);margin-bottom:16px;overflow-x:auto;box-shadow:0 2px 10px rgba(0,0,0,.04);}
+          .dz-tab{flex:1;min-width:max-content;padding:11px 16px;border:none;background:transparent;border-radius:12px;font-weight:700;font-size:13.5px;color:var(--texto-suave);cursor:pointer;display:flex;gap:8px;align-items:center;justify-content:center;font-family:inherit;transition:.15s;}
+          .dz-tab:hover{background:#fff3f3;color:var(--texto);}
+          .dz-tab.on{background:linear-gradient(135deg,#ff2a36,#e8000d);color:#fff;box-shadow:0 6px 16px rgba(232,0,13,.28);}
+          .dz-tab .dz-n{background:#fff;color:#e8000d;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:800;}
+          .dz-tab:not(.on) .dz-n{background:#e8000d;color:#fff;}
+          .dz-card{background:#fff;border:1px solid var(--borde);border-radius:18px;padding:20px;margin-bottom:14px;box-shadow:0 2px 12px rgba(0,0,0,.04);}
+          .dz-step{display:flex;align-items:center;gap:12px;margin-bottom:16px;}
+          .dz-step-n{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#ff2a36,#b00008);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;box-shadow:0 4px 10px rgba(232,0,13,.25);}
+          .dz-step-t{font-weight:800;font-size:15.5px;color:var(--texto);}
+          .dz-step-s{font-size:12px;color:var(--texto-suave);margin-top:1px;}
+          .dz-lbl{display:block;font-size:11px;font-weight:700;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+          .dz-input{width:100%;padding:11px 13px;border:1.5px solid var(--borde);border-radius:12px;font-size:14px;font-family:inherit;background:#fff;color:var(--texto);outline:none;transition:border-color .15s,box-shadow .15s;}
+          .dz-input:focus{border-color:#e8000d;box-shadow:0 0 0 4px rgba(232,0,13,.1);}
+          textarea.dz-input{resize:vertical;line-height:1.5;}
+          .dz-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;}
+          .dz-search{position:relative;}
+          .dz-search .dz-input{padding-left:42px;}
+          .dz-search-ic{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:15px;opacity:.6;pointer-events:none;}
+          .dz-search.big .dz-input{padding:16px 16px 16px 48px;font-size:16px;border-radius:14px;}
+          .dz-search.big .dz-search-ic{left:17px;font-size:18px;}
+          .dz-results{position:absolute;left:0;right:0;top:100%;margin-top:6px;background:#fff;border:1px solid var(--borde);border-radius:14px;box-shadow:0 16px 36px rgba(0,0,0,.14);z-index:60;max-height:300px;overflow:auto;}
+          .dz-result{padding:10px 14px;cursor:pointer;display:flex;align-items:center;gap:12px;border-bottom:1px solid #f6eaea;}
+          .dz-result:last-child{border-bottom:none;}
+          .dz-result:hover{background:#fff5f5;}
+          .dz-avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#ff2a36,#7b1f18);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;letter-spacing:.5px;}
+          .dz-avatar.lg{width:58px;height:58px;font-size:20px;}
+          .dz-rn{font-weight:700;font-size:14px;color:var(--texto);}
+          .dz-rs{font-size:12px;color:var(--texto-suave);}
+          .dz-student{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,#fff7f7,#fff);border:1.5px solid #f3caca;margin-top:12px;flex-wrap:wrap;}
+          .dz-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+          .dz-chip{font-size:12px;font-weight:700;padding:4px 11px;border-radius:99px;background:var(--cbg);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 30%,transparent);}
+          .dz-note{margin-top:12px;display:flex;flex-direction:column;gap:6px;}
+          .dz-note div{font-size:12.5px;line-height:1.45;padding:8px 12px;border-radius:10px;background:var(--cbg);color:#5a2a00;border-left:3px solid var(--c);}
+          .dz-pills{display:flex;flex-wrap:wrap;gap:8px;}
+          .dz-pill{padding:9px 16px;border-radius:99px;border:1.5px solid var(--borde);background:#fff;font-size:13px;font-weight:600;cursor:pointer;color:var(--texto);font-family:inherit;transition:.12s;}
+          .dz-pill:hover{border-color:#e8a0a0;}
+          .dz-pill.on{background:#e8000d;border-color:#e8000d;color:#fff;box-shadow:0 4px 12px rgba(232,0,13,.25);}
+          .dz-levels{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;}
+          .dz-level{position:relative;border:2px solid transparent;border-radius:14px;padding:14px;cursor:pointer;text-align:left;background:var(--cbg);color:var(--c);font-family:inherit;transition:.15s;}
+          .dz-level:hover{transform:translateY(-1px);}
+          .dz-level.on{border-color:var(--c);box-shadow:0 6px 18px color-mix(in srgb,var(--c) 25%,transparent);background:#fff;}
+          .dz-level .t{font-weight:800;font-size:14px;display:flex;align-items:center;gap:6px;}
+          .dz-level .s{font-size:11px;font-weight:600;opacity:.8;margin-top:3px;}
+          .dz-level .k{position:absolute;top:10px;right:10px;min-width:22px;height:22px;border-radius:99px;background:var(--c);color:#fff;font-size:11px;font-weight:800;display:none;align-items:center;justify-content:center;padding:0 6px;}
+          .dz-level .k.v{display:flex;}
+          .dz-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;}
+          .dz-item{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1.5px solid var(--borde);border-radius:12px;cursor:pointer;background:#fff;font-size:13px;line-height:1.4;transition:.12s;user-select:none;color:var(--texto);}
+          .dz-item:hover{border-color:color-mix(in srgb,var(--c) 50%,#fff);}
+          .dz-item .ck{width:20px;height:20px;border-radius:6px;border:2px solid #d8c4c4;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;margin-top:1px;transition:.12s;}
+          .dz-item.on{border-color:var(--c);background:var(--cbg);}
+          .dz-item.on .ck{background:var(--c);border-color:var(--c);}
+          .dz-item.on .ck::after{content:'✓';font-weight:800;}
+          .dz-code{display:block;font-size:10px;font-weight:800;color:var(--c);letter-spacing:.4px;margin-bottom:1px;}
+          .dz-selected{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;}
+          .dz-sel{font-size:12px;padding:5px 10px;border-radius:99px;background:var(--cbg);color:var(--c);font-weight:700;border:1px solid color-mix(in srgb,var(--c) 35%,transparent);display:flex;align-items:center;gap:6px;}
+          .dz-sel button{background:none;border:none;color:inherit;cursor:pointer;font-weight:800;padding:0;font-size:13px;}
+          .dz-bar{position:sticky;bottom:12px;z-index:5;background:#2c1010;color:#fff;border-radius:16px;padding:12px 14px 12px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;box-shadow:0 14px 34px rgba(0,0,0,.28);}
+          .dz-bar-t{font-size:13px;}
+          .dz-bar-t strong{font-size:14px;}
+          .dz-btn{padding:11px 18px;border:none;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit;transition:.12s;display:inline-flex;align-items:center;gap:6px;}
+          .dz-btn:disabled{opacity:.6;cursor:wait;}
+          .dz-btn-p{background:linear-gradient(135deg,#ff2a36,#e8000d);color:#fff;box-shadow:0 6px 16px rgba(232,0,13,.35);}
+          .dz-btn-g{background:rgba(255,255,255,.12);color:#fff;}
+          .dz-btn-l{background:#fff;color:var(--texto);border:1.5px solid var(--borde);font-size:12.5px;padding:8px 13px;}
+          .dz-btn-l:hover{border-color:#e8a0a0;}
+          .dz-btn-b{background:#1565C0;color:#fff;font-size:12.5px;padding:8px 13px;}
+          .dz-empty{text-align:center;padding:40px 16px;color:var(--texto-suave);}
+          .dz-empty .ic{font-size:44px;margin-bottom:8px;opacity:.8;}
+          .dz-empty .t{font-weight:800;color:var(--texto);font-size:15px;margin-bottom:4px;}
+          .dz-empty .s{font-size:13px;max-width:420px;margin:0 auto;line-height:1.5;}
+          .dz-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;}
+          .dz-stat{border-radius:16px;padding:14px 16px;background:var(--cbg);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 18%,transparent);}
+          .dz-stat .n{font-size:28px;font-weight:800;line-height:1.1;}
+          .dz-stat .l{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;opacity:.85;margin-top:2px;}
+          .dz-stat .x{font-size:11px;font-weight:600;opacity:.75;margin-top:2px;}
+          .dz-exp-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px;}
+          .dz-exp-name{font-size:19px;font-weight:800;color:var(--texto);}
+          .dz-exp-sub{font-size:13px;color:var(--texto-suave);}
+          .dz-timeline{position:relative;padding-left:26px;margin-top:6px;}
+          .dz-timeline::before{content:'';position:absolute;left:9px;top:6px;bottom:6px;width:2px;background:linear-gradient(#f3caca,#f9e5e5);}
+          .dz-tl{position:relative;margin-bottom:12px;background:#fff;border:1px solid var(--borde);border-radius:14px;padding:14px 16px;box-shadow:0 2px 8px rgba(0,0,0,.03);}
+          .dz-tl::before{content:'';position:absolute;left:-23px;top:18px;width:14px;height:14px;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 0 0 2px var(--c);}
+          .dz-tl-h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;}
+          .dz-tl-d{font-size:12px;color:var(--texto-suave);margin-top:3px;}
+          .dz-tags{display:flex;gap:5px;flex-wrap:wrap;}
+          .dz-tag{font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--c);color:#fff;}
+          .dz-tag.o{background:var(--cbg);color:var(--c);}
+          .dz-tl-f{font-size:13px;line-height:1.5;margin-top:10px;}
+          .dz-tl-f div{padding-left:14px;position:relative;}
+          .dz-tl-f div::before{content:'';position:absolute;left:2px;top:8px;width:5px;height:5px;border-radius:50%;background:var(--c);}
+          .dz-tl-x{font-size:12.5px;color:#4a3a3a;margin-top:8px;line-height:1.5;background:#fbf7f7;border-radius:10px;padding:9px 11px;}
+          .dz-tl-x b{color:var(--texto);}
+          .dz-dec{margin-top:8px;font-size:12.5px;padding:9px 11px;border-radius:10px;background:#e8f5e9;color:#1b5e20;border:1px solid #c8e6c9;}
+          .dz-dec.sus{background:#ede7f6;color:#4527a0;border-color:#d1c4e9;}
+          .dz-act{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap;}
+          .dz-alert{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:14px;background:var(--cbg);border:1px solid color-mix(in srgb,var(--c) 30%,transparent);margin-bottom:8px;flex-wrap:wrap;}
+          .dz-alert .m{font-size:12.5px;color:var(--c);font-weight:700;margin-top:2px;}
+          .dz-sec{font-size:11px;font-weight:800;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.6px;margin:18px 0 10px;}
+          .dz-yr{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+          @media (max-width:768px){ .dz-bar{bottom:calc(72px + env(safe-area-inset-bottom,0px));} }
+          @media (max-width:640px){
+            .dz-hero{padding:18px;border-radius:16px;} .dz-hero h2{font-size:17px;} .dz-badge-dec{margin-left:0;}
+            .dz-levels{grid-template-columns:1fr;} .dz-card{padding:16px;border-radius:16px;}
+            .dz-tab{padding:10px 12px;font-size:12.5px;}
+          }
+        </style>
+        <div class="dz">
+          <div class="dz-hero">
+            <div class="dz-hero-top">
+              <div class="dz-hero-ic">⚖️</div>
+              <div>
+                <h2>Disciplina Escolar</h2>
+                <p>Registro de incidencias disciplinarias de la IE N.° 0148</p>
+              </div>
+              <span class="dz-badge-dec">D.S. N.° 021-2026-MINEDU</span>
+            </div>
           </div>
-          <div id="discForm"></div>
-        </div>
-        <div class="card" style="margin-bottom:18px;">
-          <div class="card-header"><span class="card-title">🚨 Alertas de reincidencia</span></div>
-          <div id="discAlertas"></div>
-        </div>
-        <div class="card" style="margin-bottom:18px;">
-          <div class="card-header"><span class="card-title">📊 Resumen del año</span></div>
-          <div id="discStats"></div>
-        </div>
-        <div class="card">
-          <div class="card-header" style="flex-wrap:wrap;gap:8px;">
-            <span class="card-title">📋 Registro de faltas</span>
-          </div>
-          <div class="filters">
-            <input type="text" id="discFiltroTexto" placeholder="Buscar estudiante…" oninput="discRenderHistorial()">
-            <select id="discFiltroNivel" onchange="discRenderHistorial()">
-              <option value="">Todas las faltas</option>
-              <option value="leve">🟡 Leves</option>
-              <option value="grave">🟠 Graves</option>
-              <option value="muy_grave">🔴 Muy graves</option>
-            </select>
-            <select id="discFiltroEstado" onchange="discRenderHistorial()">
-              <option value="">Todas</option>
-              <option value="pendiente">⏳ Pendientes de Dirección</option>
-            </select>
-          </div>
-          <div id="discHistorial" style="display:flex;flex-direction:column;gap:8px;"></div>
+          <div class="dz-tabs" id="dzTabs"></div>
+          <div id="dzVista"></div>
         </div>
       </div>
 
@@ -1194,8 +1292,8 @@ tr.row-alerta{background:#ffe8e8;border-left:3px solid var(--rojo);}
 
 <!-- ══ MODAL JUSTIFICACIÓN ══ -->
 <div id="modalDiscAlerta" class="modal">
-  <div class="modal-box" style="width:460px;">
-    <div class="modal-header"><span class="modal-title">⚖️ Aviso de reincidencia</span>
+  <div class="modal-box" style="width:500px;border-radius:20px;">
+    <div class="modal-header"><span class="modal-title" id="discModalTitulo">⚖️ Aviso de reincidencia</span>
       <button class="modal-close" onclick="document.getElementById('modalDiscAlerta').classList.remove('open')">✕</button></div>
     <div id="discAlertaContenido"></div>
   </div>
@@ -4184,17 +4282,22 @@ async function rfCargarVistaPadre(hijoId) {
 // siguen guardados en la colección 'incidencias' (no se borran), pero el
 // sistema ya no los muestra. Las faltas nuevas se guardan en 'faltas'.
 //
+// Pestañas:
+//  • Registrar falta: la boleta. No muestra registros de nadie.
+//  • Consultar expediente: los registros están OCULTOS hasta que se busca al
+//    estudiante por apellidos; entonces se muestra todo su historial.
+//  • Dirección (solo admin): alertas de reincidencia, pendientes y suspensiones.
+//
 // Reglas automáticas:
 //  • 3 faltas leves en el año escolar → aviso: amerita FALTA GRAVE por
 //    reincidencia (DS 021-2026, num. 7.3.1 b).
 //  • 3 faltas graves en el año escolar → aviso: amerita FALTA MUY GRAVE
 //    (regla del Reglamento Interno de la IE; el decreto no la establece).
-//  • 3 faltas leves en un mismo bimestre → aviso a Dirección: procede evaluar
-//    suspensión de hasta 3 días hábiles (num. 8.3.2).
-//  • Más de 3 tardanzas injustificadas en el bimestre → aviso de falta grave
-//    (num. 7.3.1 d).
-// El sistema AVISA y permite registrar la falta escalada con un clic; la
-// decisión sobre medidas en faltas graves y muy graves es de Dirección.
+//  • 3 faltas leves en un mismo bimestre → aviso a Dirección: evaluar
+//    suspensión (num. 8.3.2).
+//  • Suspensiones (registradas por Dirección): 2 en el año → matrícula
+//    condicional; 3 en el año → evaluar separación definitiva (num. 8.3.2).
+//  • Más de 3 tardanzas en el bimestre → aviso de falta grave (num. 7.3.1 d).
 // ══════════════════════════════════════════════════════════════════
 
 // ⚙️ AJUSTAR CADA AÑO: fechas de los bimestres (mes-día). Un día que cae en
@@ -4205,15 +4308,15 @@ const DISC_BIMESTRES = [
   { n: 3, desde: '07-27', hasta: '10-11' },
   { n: 4, desde: '10-12', hasta: '12-31' },
 ];
+// Máximo de días de una suspensión según el DS 021-2026-MINEDU (num. 8.3.2)
+const DISC_MAX_DIAS_SUSPENSION = 3;
 
 const DISC_NIVELES = {
-  leve:      { label: 'Falta leve',       corto: 'Leve',       color: '#B7950B', bg: '#FEF9E7', icono: '🟡', orden: 1,
-               sub: 'Atención docente' },
-  grave:     { label: 'Falta grave',      corto: 'Grave',      color: '#D35400', bg: '#FBEEE6', icono: '🟠', orden: 2,
-               sub: 'Reportar a Dirección en 24 h' },
-  muy_grave: { label: 'Falta muy grave',  corto: 'Muy grave',  color: '#C0392B', bg: '#FDEDEC', icono: '🔴', orden: 3,
-               sub: 'Derivación inmediata' },
+  leve:      { label: 'Falta leve',      plural: 'Faltas leves',      corto: 'Leve',      color: '#B7791F', bg: '#FFF8E6', icono: '🟡', orden: 1, sub: 'Atención docente' },
+  grave:     { label: 'Falta grave',     plural: 'Faltas graves',     corto: 'Grave',     color: '#DD6B20', bg: '#FFF1E6', icono: '🟠', orden: 2, sub: 'Reportar a Dirección en 24 h' },
+  muy_grave: { label: 'Falta muy grave', plural: 'Faltas muy graves', corto: 'Muy grave', color: '#C53030', bg: '#FFF0F0', icono: '🔴', orden: 3, sub: 'Derivación inmediata' },
 };
+const DISC_SUS = { color: '#5B3CC4', bg: '#F1EDFF' };
 
 // Catálogo tomado de la boleta oficial de la IE N.° 0148
 const DISC_FALTAS = {
@@ -4259,18 +4362,37 @@ const DISC_MEDIDAS = [
   { c: 'separacion',   t: 'Separación temporal del aula' },
   { c: 'derivacion',   t: 'Derivación a Dirección / Bienestar' },
 ];
+const DISC_DECISIONES = [
+  { c: 'reunion',     t: '🤝 Reunión y compromisos con la familia' },
+  { c: 'correctiva',  t: '📝 Medida correctiva' },
+  { c: 'suspension',  t: '⛔ Suspensión' },
+  { c: 'condicional', t: '📄 Matrícula condicional' },
+  { c: 'separacion',  t: '🚪 Separación definitiva' },
+];
 const DISC_ROLES = { admin: 'Dirección', auxiliar: 'Auxiliar', tutor: 'Tutor', profesor: 'Docente' };
 
+// Estado del módulo
+let _dzTab = 'registrar';
 let _discEst = null;          // estudiante seleccionado en la boleta
-let _discFaltasAnio = [];     // faltas del año (cache del panel)
 let _discEstado = null;       // contadores del estudiante seleccionado
+let _dzSel = new Set();       // códigos de faltas marcadas
+let _dzNivelVista = 'leve';   // columna visible en la boleta
+let _dzMedidas = new Set();
+let _dzTurno = 'T';
+let _dzExp = null;            // { est, faltas, anio } expediente abierto
+let _discFaltasAnio = [];     // faltas del año (solo pestaña Dirección)
+let _dzPend = 0;              // faltas pendientes de decisión (insignia de la pestaña Dirección)
 
+// ── Utilidades ───────────────────────────────────────────────────
 function _discTexto(codigo) {
   for (const nv of Object.keys(DISC_FALTAS)) {
     const f = DISC_FALTAS[nv].find(x => x.c === codigo);
     if (f) return f.t;
   }
   return codigo;
+}
+function _discNivelDe(codigo) {
+  return Object.keys(DISC_FALTAS).find(nv => DISC_FALTAS[nv].some(x => x.c === codigo));
 }
 function _discISOHoy() {
   const d = new Date();
@@ -4280,7 +4402,6 @@ function _discBimestre(iso) {
   const md = iso.slice(5);
   const b = DISC_BIMESTRES.find(x => md >= x.desde && md <= x.hasta);
   if (b) return b.n;
-  // Fuera de rango (enero-febrero, vacaciones): se toma el último bimestre que ya empezó
   const prev = DISC_BIMESTRES.filter(x => md >= x.desde).pop();
   return prev ? prev.n : 1;
 }
@@ -4289,129 +4410,192 @@ function _discIsoADMY(iso) {
   return `${+d}/${+m}/${y}`; // mismo formato que getFecha(): sin ceros a la izquierda
 }
 function _discPuedeEditar() { return sesion?.rol === 'admin'; }
+function _dzNorm(s) { return (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+function _dzIniciales(nombre) {
+  const p = (nombre || '').replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ ]/g, ' ').trim().split(/\s+/);
+  return ((p[0] || '')[0] || '') + ((p[1] || '')[0] || '');
+}
+function _dzVars(c, bg) { return `--c:${c};--cbg:${bg};`; }
+function _dzNv(nv) { const N = DISC_NIVELES[nv]; return _dzVars(N.color, N.bg); }
+function _dzHora() { const a = new Date(); return String(a.getHours()).padStart(2, '0') + ':' + String(a.getMinutes()).padStart(2, '0'); }
+function _dzMedidasTxt(f) { return (f.medidas || []).map(m => (DISC_MEDIDAS.find(x => x.c === m) || {}).t || m).join(' · '); }
+function _dzDecisionTxt(f) {
+  if (!f.decisionTipo) return '';
+  const d = (DISC_DECISIONES.find(x => x.c === f.decisionTipo) || {}).t || f.decisionTipo;
+  if (f.decisionTipo === 'suspension') return `${d} de ${f.suspensionDias} día(s) hábil(es)${f.suspensionDesde ? ' desde el ' + _discIsoADMY(f.suspensionDesde) : ''}`;
+  return d;
+}
 
-// ── Carga del panel ──────────────────────────────────────────────
+// ── Carga del panel y pestañas ───────────────────────────────────
 async function incCargarPanel() {
   if (!_estudiantesCache.length) {
     try { _estudiantesCache = await fsGetAll('estudiantes'); } catch (e) {}
   }
-  discRenderFormulario();
-  await discCargarAnio();
+  if (_dzTab === 'direccion' && !_discPuedeEditar()) _dzTab = 'registrar';
+  await dzIrTab(_dzTab);
+  // Dirección: cargar en segundo plano para mostrar cuántas faltas esperan decisión
+  if (_discPuedeEditar() && _dzTab !== 'direccion') discCargarAnio().catch(() => {});
 }
 
-async function discCargarAnio() {
-  const anio = new Date().getFullYear();
-  try {
-    _discFaltasAnio = await fsQuery('faltas', FB.where('anio', '==', anio));
-  } catch (e) {
-    console.error(e);
-    _discFaltasAnio = [];
-    const h = document.getElementById('discHistorial');
-    if (h) h.innerHTML = '<div style="font-size:13px;color:var(--rojo);padding:8px;">❌ No se pudo cargar el registro. Verifica que las reglas de Firestore incluyan la colección "faltas".</div>';
-  }
-  _discFaltasAnio.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-  discRenderAlertas();
-  discRenderStats();
-  discRenderHistorial();
+function dzRenderTabs() {
+  const nPend = _dzPend;
+  const t = document.getElementById('dzTabs');
+  if (!t) return;
+  const tabs = [
+    { k: 'registrar', t: '📝 Registrar falta' },
+    { k: 'consultar', t: '🔎 Consultar expediente' },
+  ];
+  if (_discPuedeEditar()) tabs.push({ k: 'direccion', t: '🏛️ Dirección', n: nPend });
+  t.innerHTML = tabs.map(x => `<button class="dz-tab ${_dzTab === x.k ? 'on' : ''}" onclick="dzIrTab('${x.k}')">${x.t}${x.n ? ` <span class="dz-n">${x.n}</span>` : ''}</button>`).join('');
 }
 
-// Faltas visibles para el usuario: Dirección ve todo; el resto ve lo que
-// reportó y lo de sus grados/secciones asignados (registro confidencial).
-function _discVisibles() {
-  if (sesion?.rol === 'admin') return _discFaltasAnio;
-  const g = sesion?.grados || [], s = sesion?.secciones || [];
-  return _discFaltasAnio.filter(f =>
-    f.reportadoUid === sesion?.uid ||
-    ((!g.length || g.includes(f.grado)) && (!s.length || s.includes(f.seccion)) && (g.length || s.length))
-  );
+async function dzIrTab(tab) {
+  _dzTab = tab;
+  dzRenderTabs();
+  if (tab === 'registrar') discRenderFormulario();
+  else if (tab === 'consultar') dzRenderConsulta();
+  else if (tab === 'direccion') await discCargarAnio();
 }
 
-// ── Formulario (boleta) ──────────────────────────────────────────
+// ══ PESTAÑA 1: REGISTRAR ═════════════════════════════════════════
 function discRenderFormulario() {
-  const cont = document.getElementById('discForm');
-  if (!cont) return;
+  const v = document.getElementById('dzVista');
+  if (!v) return;
   const hoyISO = _discISOHoy();
-  const ahora = new Date();
-  const horaStr = String(ahora.getHours()).padStart(2, '0') + ':' + String(ahora.getMinutes()).padStart(2, '0');
-  const lbl = 'font-size:11px;font-weight:600;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px;';
-  const inp = 'width:100%;padding:8px 10px;border:1.5px solid var(--borde);border-radius:8px;font-size:13px;font-family:inherit;background:var(--gris-bg);color:var(--texto);';
-  const columna = (nv) => {
-    const N = DISC_NIVELES[nv];
-    const items = DISC_FALTAS[nv].filter(f => !f.soloSistema).map(f => `
-      <label style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.35;padding:6px 4px;cursor:pointer;border-radius:6px;">
-        <input type="checkbox" class="disc-chk" data-nivel="${nv}" value="${f.c}" onchange="discOnCheck()" style="margin-top:2px;accent-color:${N.color};flex-shrink:0;">
-        <span>${f.t}</span>
-      </label>
-      ${f.otro ? `<input type="text" id="discOtroTexto" placeholder="Especifique la falta del RI…" style="${inp}display:none;margin:2px 0 6px 26px;width:calc(100% - 26px);">` : ''}`).join('');
-    return `<div style="border:1.5px solid ${N.color}55;border-radius:10px;overflow:hidden;background:#fff;">
-      <div style="background:${N.bg};color:${N.color};padding:8px 10px;font-size:12px;font-weight:800;border-bottom:1.5px solid ${N.color}33;">
-        ${N.icono} ${N.label.toUpperCase().replace('FALTA ', 'FALTAS ').replace('LEVE', 'LEVES').replace('GRAVE', 'GRAVES')}
-        <div style="font-size:10px;font-weight:600;opacity:.85;">${N.sub}</div>
+  v.innerHTML = `
+    <div class="dz-card">
+      <div class="dz-step"><div class="dz-step-n">1</div><div><div class="dz-step-t">Estudiante</div><div class="dz-step-s">Busca por apellidos o nombres</div></div></div>
+      <div class="dz-search">
+        <span class="dz-search-ic">🔎</span>
+        <input type="text" id="discBuscar" class="dz-input" placeholder="Ej.: Quispe Mamani" autocomplete="off" oninput="discBuscarEstudiante()">
+        <div id="discResultados" class="dz-results" style="display:none;"></div>
       </div>
-      <div style="padding:6px 8px;">${items}</div>
+      <div id="discEstSel"></div>
+    </div>
+
+    <div class="dz-card">
+      <div class="dz-step"><div class="dz-step-n">2</div><div><div class="dz-step-t">Datos del hecho</div><div class="dz-step-s">Cuándo y dónde ocurrió</div></div></div>
+      <div class="dz-grid">
+        <div><span class="dz-lbl">Turno</span>
+          <div class="dz-pills" id="dzTurno">
+            <button class="dz-pill ${_dzTurno === 'M' ? 'on' : ''}" onclick="dzSetTurno('M')">☀️ Mañana</button>
+            <button class="dz-pill ${_dzTurno === 'T' ? 'on' : ''}" onclick="dzSetTurno('T')">🌇 Tarde</button>
+          </div></div>
+        <div><span class="dz-lbl">Área / Lugar</span><input type="text" id="discArea" class="dz-input" placeholder="Aula 3B, patio, Matemática…"></div>
+        <div><span class="dz-lbl">Fecha</span><input type="date" id="discFecha" class="dz-input" value="${hoyISO}" max="${hoyISO}" onchange="discActualizarEstado()"></div>
+        <div><span class="dz-lbl">Hora</span><input type="time" id="discHora" class="dz-input" value="${_dzHora()}"></div>
+      </div>
+      <div style="font-size:12.5px;color:var(--texto-suave);margin-top:12px;">👤 Reporta: <strong style="color:var(--texto);">${sesion?.nombre || ''}</strong> · ${DISC_ROLES[sesion?.rol] || 'Otro'}</div>
+    </div>
+
+    <div class="dz-card">
+      <div class="dz-step"><div class="dz-step-n">3</div><div><div class="dz-step-t">Falta cometida</div><div class="dz-step-s">Elige el tipo y marca una o más faltas</div></div></div>
+      <div class="dz-levels" id="dzLevels"></div>
+      <div class="dz-items" id="dzItems"></div>
+      <input type="text" id="discOtroTexto" class="dz-input" placeholder="Especifica la falta del Reglamento Interno…" style="display:none;margin-top:10px;">
+      <div class="dz-selected" id="dzSelected"></div>
+      <div id="discAvisoNivel"></div>
+    </div>
+
+    <div class="dz-card">
+      <div class="dz-step"><div class="dz-step-n">4</div><div><div class="dz-step-t">Medida y descripción</div><div class="dz-step-s">Registra los hechos de forma objetiva</div></div></div>
+      <span class="dz-lbl">Medida adoptada</span>
+      <div class="dz-pills" id="dzMedidas" style="margin-bottom:16px;"></div>
+      <span class="dz-lbl">Observaciones / descripción de los hechos *</span>
+      <textarea id="discHechos" rows="3" class="dz-input" style="margin-bottom:14px;" placeholder="Qué ocurrió, estudiantes involucrados y testigos. Sin juicios ni conclusiones sobre responsabilidad."></textarea>
+      <span class="dz-lbl">Versión del estudiante (descargo) — opcional</span>
+      <textarea id="discDescargo" rows="2" class="dz-input" placeholder="Lo que el estudiante manifiesta sobre los hechos."></textarea>
+    </div>
+
+    <div class="dz-bar">
+      <div class="dz-bar-t" id="dzBarTxt">Marca al menos una falta para registrar</div>
+      <div style="display:flex;gap:8px;">
+        <button class="dz-btn dz-btn-g" onclick="discLimpiarFormulario()">Limpiar</button>
+        <button class="dz-btn dz-btn-p" id="discBtnGuardar" onclick="discRegistrar()">⚖️ Registrar falta</button>
+      </div>
     </div>`;
-  };
-  cont.innerHTML = `
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:12px;">
-      <div style="position:relative;">
-        <div style="${lbl}">Estudiante *</div>
-        <input type="text" id="discBuscar" placeholder="Buscar por nombre…" autocomplete="off" style="${inp}" oninput="discBuscarEstudiante()">
-        <div id="discResultados" style="display:none;position:absolute;left:0;right:0;z-index:50;background:#fff;border:1px solid var(--borde);border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.15);max-height:220px;overflow-y:auto;margin-top:2px;"></div>
-      </div>
-      <div>
-        <div style="${lbl}">Turno</div>
-        <select id="discTurno" style="${inp}"><option value="T">Tarde</option><option value="M">Mañana</option></select>
-      </div>
-      <div>
-        <div style="${lbl}">Área / Lugar</div>
-        <input type="text" id="discArea" placeholder="Ej: Aula 3B, patio, Matemática…" style="${inp}">
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <div><div style="${lbl}">Fecha</div><input type="date" id="discFecha" value="${hoyISO}" max="${hoyISO}" style="${inp}" onchange="discActualizarEstado()"></div>
-        <div><div style="${lbl}">Hora</div><input type="time" id="discHora" value="${horaStr}" style="${inp}"></div>
-      </div>
-    </div>
-    <div id="discEstSel" style="display:none;margin-bottom:12px;"></div>
-    <div style="font-size:12px;color:var(--texto-suave);margin-bottom:10px;">
-      Reporta: <strong style="color:var(--texto);">${sesion?.nombre || ''}</strong> (${DISC_ROLES[sesion?.rol] || 'Otro'})
-    </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-bottom:14px;">
-      ${columna('leve')}${columna('grave')}${columna('muy_grave')}
-    </div>
-    <div style="margin-bottom:12px;">
-      <div style="${lbl}">Medida adoptada</div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px 16px;">
-        ${DISC_MEDIDAS.map(m => `<label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer;">
-          <input type="checkbox" class="disc-med" value="${m.c}" style="accent-color:#e8000d;"> ${m.t}</label>`).join('')}
-      </div>
-    </div>
-    <div style="margin-bottom:12px;">
-      <div style="${lbl}">Observaciones / descripción de los hechos *</div>
-      <textarea id="discHechos" rows="3" style="${inp}resize:vertical;" placeholder="Describe los hechos de forma objetiva: qué ocurrió, estudiantes involucrados y testigos. Sin juicios ni conclusiones sobre responsabilidad."></textarea>
-    </div>
-    <div style="margin-bottom:14px;">
-      <div style="${lbl}">Versión del estudiante (descargo) — opcional</div>
-      <textarea id="discDescargo" rows="2" style="${inp}resize:vertical;" placeholder="Lo que el estudiante manifiesta sobre los hechos."></textarea>
-    </div>
-    <div id="discAvisoNivel" style="display:none;margin-bottom:12px;"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button id="discBtnGuardar" onclick="discRegistrar()" style="flex:1;min-width:200px;padding:11px;background:linear-gradient(135deg,#e8000d,#b00008);color:white;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;">⚖️ Registrar falta</button>
-      <button onclick="discLimpiarFormulario()" class="btn btn-ghost" style="padding:11px 16px;">Limpiar</button>
-    </div>`;
+  if (_discEst) discActualizarEstado();
+  dzRenderNiveles();
+  dzRenderMedidas();
 }
 
-function discBuscarEstudiante() {
-  const q = document.getElementById('discBuscar').value.trim().toLowerCase();
-  const cont = document.getElementById('discResultados');
+function dzSetTurno(t) {
+  _dzTurno = t;
+  document.querySelectorAll('#dzTurno .dz-pill').forEach((b, i) => b.classList.toggle('on', (i === 0 ? 'M' : 'T') === t));
+}
+
+function dzRenderNiveles() {
+  const lv = document.getElementById('dzLevels');
+  if (!lv) return;
+  lv.innerHTML = Object.keys(DISC_NIVELES).map(nv => {
+    const N = DISC_NIVELES[nv];
+    const k = [..._dzSel].filter(c => _discNivelDe(c) === nv).length;
+    return `<button class="dz-level ${_dzNivelVista === nv ? 'on' : ''}" style="${_dzNv(nv)}" onclick="dzVerNivel('${nv}')">
+      <span class="k ${k ? 'v' : ''}">${k}</span>
+      <div class="t">${N.icono} ${N.plural}</div><div class="s">${N.sub}</div></button>`;
+  }).join('');
+  const it = document.getElementById('dzItems');
+  it.innerHTML = DISC_FALTAS[_dzNivelVista].filter(f => !f.soloSistema).map(f => `
+    <div class="dz-item ${_dzSel.has(f.c) ? 'on' : ''}" style="${_dzNv(_dzNivelVista)}" onclick="dzToggleFalta('${f.c}')">
+      <span class="ck"></span><span><span class="dz-code">${f.c}</span>${f.t}</span>
+    </div>`).join('');
+  const sel = document.getElementById('dzSelected');
+  sel.innerHTML = [..._dzSel].map(c => `<span class="dz-sel" style="${_dzNv(_discNivelDe(c))}">${c} · ${_discTexto(c).slice(0, 38)}${_discTexto(c).length > 38 ? '…' : ''}<button onclick="dzToggleFalta('${c}')" title="Quitar">✕</button></span>`).join('');
+  document.getElementById('discOtroTexto').style.display = _dzSel.has('L8') ? 'block' : 'none';
+  discOnCheck();
+}
+function dzVerNivel(nv) { _dzNivelVista = nv; dzRenderNiveles(); }
+function dzToggleFalta(c) {
+  if (_dzSel.has(c)) _dzSel.delete(c); else _dzSel.add(c);
+  const { nivel } = _discSeleccion();
+  if (nivel === 'grave' || nivel === 'muy_grave') _dzMedidas.add('derivacion');
+  dzRenderNiveles(); dzRenderMedidas();
+}
+function dzRenderMedidas() {
+  const m = document.getElementById('dzMedidas');
+  if (!m) return;
+  m.innerHTML = DISC_MEDIDAS.map(x => `<button class="dz-pill ${_dzMedidas.has(x.c) ? 'on' : ''}" onclick="dzToggleMedida('${x.c}')">${x.t}</button>`).join('');
+}
+function dzToggleMedida(c) { if (_dzMedidas.has(c)) _dzMedidas.delete(c); else _dzMedidas.add(c); dzRenderMedidas(); }
+
+function _discSeleccion() {
+  const codigos = [..._dzSel];
+  const nivel = codigos.map(_discNivelDe).sort((a, b) => DISC_NIVELES[b].orden - DISC_NIVELES[a].orden)[0] || null;
+  return { codigos, nivel };
+}
+
+function discOnCheck() {
+  const { codigos, nivel } = _discSeleccion();
+  const av = document.getElementById('discAvisoNivel');
+  const bar = document.getElementById('dzBarTxt');
+  if (!av) return;
+  if (!nivel) { av.innerHTML = ''; if (bar) bar.innerHTML = 'Marca al menos una falta para registrar'; return; }
+  const N = DISC_NIVELES[nivel];
+  const msg = nivel === 'leve'
+    ? 'La medida correctiva la aplica el docente. Se comunica formalmente a la familia.'
+    : nivel === 'grave'
+      ? 'Debe informarse a Dirección en un máximo de 24 horas. Dirección decide las medidas y cita a la familia.'
+      : 'Derivación inmediata a Dirección. Si es acoso o violencia, también debe reportarse en SíseVe.';
+  av.innerHTML = `<div class="dz-note" style="${_dzNv(nivel)}"><div>${N.icono} Se registrará como <strong>${N.label.toUpperCase()}</strong>. ${msg}</div></div>`;
+  if (bar) bar.innerHTML = `Se registrará como <strong style="color:${N.color === '#B7791F' ? '#F6C453' : N.color === '#DD6B20' ? '#FFA463' : '#FF8A8A'};">${N.icono} ${N.label.toUpperCase()}</strong> · ${codigos.length} falta(s) marcada(s)`;
+}
+
+function discBuscarEstudiante() { dzBuscar('discBuscar', 'discResultados', 'discSeleccionarEstudiante'); }
+
+// Búsqueda por apellidos/nombres (sin importar tildes ni el orden de las palabras)
+function dzBuscar(inputId, resId, fnSel) {
+  const q = _dzNorm(document.getElementById(inputId).value.trim());
+  const cont = document.getElementById(resId);
   if (q.length < 2) { cont.style.display = 'none'; return; }
-  const lista = _estudiantesCache.filter(e => (e.nombre || '').toLowerCase().includes(q)).slice(0, 8);
-  if (!lista.length) { cont.style.display = 'block'; cont.innerHTML = '<div style="padding:8px 12px;font-size:12px;color:var(--texto-suave);">Sin resultados</div>'; return; }
+  const tokens = q.split(/\s+/);
+  const lista = _estudiantesCache.filter(e => { const n = _dzNorm(e.nombre); return tokens.every(t => n.includes(t)); })
+    .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '')).slice(0, 10);
   cont.style.display = 'block';
+  if (!lista.length) { cont.innerHTML = '<div style="padding:14px;font-size:13px;color:var(--texto-suave);text-align:center;">Sin resultados para esa búsqueda</div>'; return; }
   cont.innerHTML = lista.map(e => `
-    <div onclick="discSeleccionarEstudiante('${e.id}')" style="padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--borde);"
-      onmouseover="this.style.background='var(--gris-bg)'" onmouseout="this.style.background=''">
-      <div style="font-weight:600;">${e.nombre}</div>
-      <div style="font-size:11px;color:var(--texto-suave);">${e.grado} — Sección ${e.seccion}</div>
+    <div class="dz-result" onclick="${fnSel}('${e.id}')">
+      <div class="dz-avatar">${_dzIniciales(e.nombre)}</div>
+      <div><div class="dz-rn">${e.nombre}</div><div class="dz-rs">${e.grado} — Sección ${e.seccion}</div></div>
     </div>`).join('');
 }
 
@@ -4424,12 +4608,14 @@ async function discSeleccionarEstudiante(id) {
   await discActualizarEstado();
 }
 
-// Contadores del estudiante: faltas del año, del bimestre y tardanzas del bimestre
-async function discCalcularEstado(estudianteId, fechaISO) {
+// Contadores del estudiante: faltas del año, del bimestre, suspensiones y tardanzas
+async function discCalcularEstado(estudianteId, fechaISO, faltasPrevias) {
   const anio = +fechaISO.slice(0, 4);
   const bim = _discBimestre(fechaISO);
-  const faltas = (await fsQuery('faltas', FB.where('estudianteId', '==', estudianteId))).filter(f => f.anio === anio);
+  const todas = faltasPrevias || await fsQuery('faltas', FB.where('estudianteId', '==', estudianteId));
+  const faltas = todas.filter(f => f.anio === anio);
   const vig = nv => faltas.filter(f => f.nivel === nv && !f.reincidenciaId);
+  const suspensiones = faltas.filter(f => f.decisionTipo === 'suspension');
   let tardanzas = 0;
   try {
     const asis = await fsQuery('asistencia', FB.where('estudianteId', '==', estudianteId));
@@ -4443,7 +4629,8 @@ async function discCalcularEstado(estudianteId, fechaISO) {
     }).length;
   } catch (e) {}
   return {
-    anio, bim, faltas, tardanzas,
+    anio, bim, faltas, tardanzas, suspensiones,
+    diasSuspension: suspensiones.reduce((a, f) => a + (+f.suspensionDias || 0), 0),
     levesVig: vig('leve'), gravesVig: vig('grave'),
     levesAnio: faltas.filter(f => f.nivel === 'leve').length,
     gravesAnio: faltas.filter(f => f.nivel === 'grave').length,
@@ -4452,70 +4639,62 @@ async function discCalcularEstado(estudianteId, fechaISO) {
   };
 }
 
+function _dzAvisos(s) {
+  const a = [];
+  const L = DISC_NIVELES.leve, G = DISC_NIVELES.grave, M = DISC_NIVELES.muy_grave;
+  if (s.levesVig.length >= 3) a.push([G, `⚠️ Tiene <b>${s.levesVig.length} faltas leves</b> sin escalar este año: amerita <b>falta grave por reincidencia</b>.`]);
+  else if (s.levesVig.length === 2) a.push([L, 'ℹ️ Tiene 2 faltas leves este año. Una más amerita falta grave por reincidencia.']);
+  if (s.gravesVig.length >= 3) a.push([M, `⚠️ Tiene <b>${s.gravesVig.length} faltas graves</b> sin escalar este año: amerita <b>falta muy grave</b> (Reglamento Interno).`]);
+  else if (s.gravesVig.length === 2) a.push([G, 'ℹ️ Tiene 2 faltas graves este año. Una más amerita falta muy grave (Reglamento Interno).']);
+  if (s.suspensiones.length >= 3) a.push([{ color: DISC_SUS.color, bg: DISC_SUS.bg }, `⛔ Tiene <b>${s.suspensiones.length} suspensiones</b> este año: Dirección puede evaluar la <b>separación definitiva</b>.`]);
+  else if (s.suspensiones.length === 2) a.push([{ color: DISC_SUS.color, bg: DISC_SUS.bg }, '⛔ Tiene <b>2 suspensiones</b> este año: corresponde evaluar <b>matrícula condicional</b>.']);
+  if (s.tardanzas > 3) a.push([G, `⏰ Tiene <b>${s.tardanzas} tardanzas</b> en el bimestre ${s.bim}: más de 3 injustificadas es falta grave (G3), si se comunicó antes a la familia.`]);
+  return a;
+}
+function _dzChips(s) {
+  const ch = (txt, n, c, bg) => `<span class="dz-chip" style="${_dzVars(c, bg)}">${txt}: ${n}</span>`;
+  return ch('🟡 Leves', s.levesAnio, DISC_NIVELES.leve.color, DISC_NIVELES.leve.bg)
+    + ch('🟠 Graves', s.gravesAnio, DISC_NIVELES.grave.color, DISC_NIVELES.grave.bg)
+    + ch('🔴 Muy graves', s.muyGravesAnio, DISC_NIVELES.muy_grave.color, DISC_NIVELES.muy_grave.bg)
+    + ch('⛔ Suspensiones', `${s.suspensiones.length} (${s.diasSuspension} días)`, DISC_SUS.color, DISC_SUS.bg)
+    + ch('⏰ Tardanzas bim. ' + s.bim, s.tardanzas, '#4A5568', '#EDF2F7');
+}
+
 async function discActualizarEstado() {
   const box = document.getElementById('discEstSel');
   if (!_discEst || !box) return;
-  box.style.display = 'block';
-  box.innerHTML = '<div style="font-size:12px;color:var(--texto-suave);">Cargando historial del estudiante…</div>';
-  const fechaISO = document.getElementById('discFecha').value || _discISOHoy();
+  box.innerHTML = '<div style="font-size:12.5px;color:var(--texto-suave);margin-top:12px;">⏳ Revisando historial del estudiante…</div>';
+  const fechaISO = document.getElementById('discFecha')?.value || _discISOHoy();
   try {
     _discEstado = await discCalcularEstado(_discEst.id, fechaISO);
   } catch (e) {
     console.error(e);
-    box.innerHTML = '<div style="font-size:12px;color:var(--rojo);">❌ No se pudo leer el historial (revisa las reglas de la colección "faltas").</div>';
+    box.innerHTML = '<div style="font-size:12.5px;color:var(--rojo);margin-top:12px;">❌ No se pudo leer el historial (revisa las reglas de la colección "faltas").</div>';
     return;
   }
   const s = _discEstado;
-  const chip = (txt, n, col) => `<span style="font-size:12px;padding:3px 10px;border-radius:99px;background:${col}18;color:${col};font-weight:700;border:1px solid ${col}44;">${txt}: ${n}</span>`;
-  const avisos = [];
-  if (s.levesVig.length >= 3) avisos.push(`⚠️ Tiene <strong>${s.levesVig.length} faltas leves</strong> sin escalar este año: amerita <strong>falta grave por reincidencia</strong>.`);
-  else if (s.levesVig.length === 2) avisos.push(`ℹ️ Tiene 2 faltas leves este año. Una más amerita falta grave por reincidencia.`);
-  if (s.gravesVig.length >= 3) avisos.push(`⚠️ Tiene <strong>${s.gravesVig.length} faltas graves</strong> sin escalar este año: amerita <strong>falta muy grave</strong> (Reglamento Interno).`);
-  else if (s.gravesVig.length === 2) avisos.push(`ℹ️ Tiene 2 faltas graves este año. Una más amerita falta muy grave (Reglamento Interno).`);
-  if (s.tardanzas > 3) avisos.push(`⏰ Tiene <strong>${s.tardanzas} tardanzas</strong> en el bimestre ${s.bim}: más de 3 injustificadas es falta grave (G3), si se comunicó antes a la familia.`);
+  const av = _dzAvisos(s);
   box.innerHTML = `
-    <div style="background:var(--gris-bg);border:1.5px solid var(--borde);border-radius:10px;padding:10px 12px;">
-      <div style="font-size:14px;font-weight:700;color:var(--texto);margin-bottom:6px;">✅ ${_discEst.nombre} — ${_discEst.grado} "${_discEst.seccion}"</div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;">
-        ${chip('Leves ' + s.anio, s.levesAnio, DISC_NIVELES.leve.color)}
-        ${chip('Graves ' + s.anio, s.gravesAnio, DISC_NIVELES.grave.color)}
-        ${chip('Muy graves ' + s.anio, s.muyGravesAnio, DISC_NIVELES.muy_grave.color)}
-        ${chip('Leves bimestre ' + s.bim, s.levesBim, '#555')}
-        ${chip('Tardanzas bimestre ' + s.bim, s.tardanzas, '#555')}
+    <div class="dz-student">
+      <div class="dz-avatar lg">${_dzIniciales(_discEst.nombre)}</div>
+      <div style="flex:1;min-width:200px;">
+        <div class="dz-rn" style="font-size:16px;">${_discEst.nombre}</div>
+        <div class="dz-rs">${_discEst.grado} — Sección ${_discEst.seccion} · Año ${s.anio}, bimestre ${s.bim}</div>
+        <div class="dz-chips">${_dzChips(s)}</div>
       </div>
-      ${avisos.length ? `<div style="margin-top:8px;font-size:12.5px;line-height:1.5;color:#7b3f00;">${avisos.join('<br>')}</div>` : ''}
-    </div>`;
+      <button class="dz-btn dz-btn-l" onclick="discLimpiarEstudiante()">Cambiar</button>
+    </div>
+    ${av.length ? `<div class="dz-note">${av.map(([N, t]) => `<div style="${_dzVars(N.color, N.bg)}">${t}</div>`).join('')}</div>` : ''}`;
 }
-
-function _discSeleccion() {
-  const codigos = [...document.querySelectorAll('.disc-chk:checked')].map(c => c.value);
-  const niveles = [...document.querySelectorAll('.disc-chk:checked')].map(c => c.dataset.nivel);
-  const nivel = niveles.sort((a, b) => DISC_NIVELES[b].orden - DISC_NIVELES[a].orden)[0] || null;
-  return { codigos, nivel };
-}
-
-function discOnCheck() {
-  const { codigos, nivel } = _discSeleccion();
-  const otro = document.getElementById('discOtroTexto');
-  if (otro) otro.style.display = codigos.includes('L8') ? 'block' : 'none';
-  // Graves y muy graves: se deriva a Dirección
-  const der = document.querySelector('.disc-med[value="derivacion"]');
-  if (der && (nivel === 'grave' || nivel === 'muy_grave')) der.checked = true;
-  const av = document.getElementById('discAvisoNivel');
-  if (!nivel) { av.style.display = 'none'; return; }
-  const N = DISC_NIVELES[nivel];
-  const msg = nivel === 'leve'
-    ? 'La medida correctiva la aplica el docente. Se comunicará formalmente a la familia.'
-    : nivel === 'grave'
-      ? 'Debe informarse a Dirección en un plazo máximo de 24 horas. Dirección decide las medidas y cita a la familia.'
-      : 'Derivación inmediata a Dirección. Si es acoso o violencia, también debe reportarse en SíseVe.';
-  av.style.display = 'block';
-  av.innerHTML = `<div style="background:${N.bg};border-left:4px solid ${N.color};border-radius:0 8px 8px 0;padding:8px 12px;font-size:12.5px;color:#333;">
-    ${N.icono} Se registrará como <strong style="color:${N.color};">${N.label.toUpperCase()}</strong>. ${msg}</div>`;
+function discLimpiarEstudiante() {
+  _discEst = null; _discEstado = null;
+  document.getElementById('discBuscar').value = '';
+  document.getElementById('discEstSel').innerHTML = '';
+  document.getElementById('discBuscar').focus();
 }
 
 function discLimpiarFormulario() {
-  _discEst = null; _discEstado = null;
+  _discEst = null; _discEstado = null; _dzSel = new Set(); _dzMedidas = new Set(); _dzNivelVista = 'leve';
   discRenderFormulario();
 }
 
@@ -4527,7 +4706,7 @@ async function discRegistrar() {
   const otroTexto = (document.getElementById('discOtroTexto')?.value || '').trim();
   if (codigos.includes('L8') && !otroTexto) { notif('⚠️ Especifica la falta del Reglamento Interno', 'warning'); return; }
   const hechos = document.getElementById('discHechos').value.trim();
-  if (!hechos) { notif('⚠️ Describe los hechos', 'warning'); return; }
+  if (!hechos) { notif('⚠️ Describe los hechos', 'warning'); document.getElementById('discHechos').focus(); return; }
   const fechaISO = document.getElementById('discFecha').value || _discISOHoy();
   if (fechaISO > _discISOHoy()) { notif('⚠️ La fecha no puede ser futura', 'warning'); return; }
   const btn = document.getElementById('discBtnGuardar');
@@ -4536,12 +4715,12 @@ async function discRegistrar() {
     const estado = await discCalcularEstado(_discEst.id, fechaISO);
     const data = {
       estudianteId: _discEst.id, nombre: _discEst.nombre, grado: _discEst.grado, seccion: _discEst.seccion,
-      turno: document.getElementById('discTurno').value,
+      turno: _dzTurno,
       area: document.getElementById('discArea').value.trim(),
       fecha: _discIsoADMY(fechaISO), fechaISO, anio: +fechaISO.slice(0, 4), bimestre: _discBimestre(fechaISO),
       hora: document.getElementById('discHora').value || '',
       nivel, codigos, otroTexto: codigos.includes('L8') ? otroTexto : '',
-      medidas: [...document.querySelectorAll('.disc-med:checked')].map(c => c.value),
+      medidas: [..._dzMedidas],
       hechos, descargo: document.getElementById('discDescargo').value.trim(),
       reportadoUid: sesion?.uid || '', reportadoNombre: sesion?.nombre || '', reportadoRol: sesion?.rol || '',
       origen: 'manual', relacionadas: [], reincidenciaId: null,
@@ -4558,27 +4737,31 @@ async function discRegistrar() {
     notif(`✅ ${DISC_NIVELES[nivel].label} registrada — ${_discEst.nombre}`, 'success');
     const est = { ..._discEst };
     discLimpiarFormulario();
-    await discCargarAnio();
     await discRevisarReincidencia(est, fechaISO, nuevoId);
   } catch (e) {
     console.error(e);
     notif('❌ No se pudo registrar la falta', 'error');
+    btn.disabled = false; btn.textContent = '⚖️ Registrar falta';
   }
-  btn.disabled = false; btn.textContent = '⚖️ Registrar falta';
 }
 
 // Después de registrar: revisar si ya alcanzó 3 leves / 3 graves
 async function discRevisarReincidencia(est, fechaISO, ultimaId) {
   const s = await discCalcularEstado(est.id, fechaISO);
   const ultima = s.faltas.find(f => f.id === ultimaId);
-  if (s.levesVig.length >= 3) {
-    discMostrarAlerta(est, 'leve', s.levesVig, fechaISO);
-  } else if (s.gravesVig.length >= 3) {
-    discMostrarAlerta(est, 'grave', s.gravesVig, fechaISO);
-  } else if (ultima?.nivel === 'leve' && s.levesBim >= 3) {
-    notif(`⚠️ ${est.nombre} tiene ${s.levesBim} faltas leves en el bimestre: Dirección debe evaluar suspensión (hasta 3 días hábiles).`, 'warning');
+  if (s.levesVig.length >= 3) discMostrarAlerta(est, 'leve', s.levesVig, fechaISO);
+  else if (s.gravesVig.length >= 3) discMostrarAlerta(est, 'grave', s.gravesVig, fechaISO);
+  else if (ultima?.nivel === 'leve' && s.levesBim >= 3) {
+    notif(`⚠️ ${est.nombre} tiene ${s.levesBim} faltas leves en el bimestre: Dirección debe evaluar suspensión.`, 'warning');
   }
 }
+
+function _dzModal(titulo, html) {
+  document.getElementById('discModalTitulo').textContent = titulo;
+  document.getElementById('discAlertaContenido').innerHTML = html;
+  document.getElementById('modalDiscAlerta').classList.add('open');
+}
+function _dzCerrarModal() { document.getElementById('modalDiscAlerta').classList.remove('open'); }
 
 function discMostrarAlerta(est, nivelOrigen, lista, fechaISO) {
   const destino = nivelOrigen === 'leve' ? 'grave' : 'muy_grave';
@@ -4586,22 +4769,22 @@ function discMostrarAlerta(est, nivelOrigen, lista, fechaISO) {
   const base = nivelOrigen === 'leve'
     ? 'Según el D.S. N.° 021-2026-MINEDU (num. 7.3.1 b), incurrir en tres o más faltas leves registradas e informadas en el año escolar constituye <strong>falta grave por reincidencia</strong>.'
     : 'Según el Reglamento Interno de la IE, tres faltas graves en el año escolar se registran como <strong>falta muy grave</strong>. <em>(El decreto no establece esta regla.)</em>';
-  const modal = document.getElementById('modalDiscAlerta');
-  document.getElementById('discAlertaContenido').innerHTML = `
-    <div style="text-align:center;font-size:40px;line-height:1;">🚨</div>
-    <div style="text-align:center;font-size:16px;font-weight:800;color:${D.color};margin:8px 0 4px;">${est.nombre} ya tiene ${lista.length} ${O.corto.toLowerCase() === 'leve' ? 'faltas leves' : 'faltas graves'}</div>
-    <div style="text-align:center;font-size:12px;color:var(--texto-suave);margin-bottom:12px;">${est.grado} "${est.seccion}" · Año ${fechaISO.slice(0, 4)}</div>
-    <div style="background:${D.bg};border-left:4px solid ${D.color};border-radius:0 8px 8px 0;padding:10px 12px;font-size:13px;line-height:1.5;margin-bottom:12px;">${base}</div>
-    <div style="font-size:11px;font-weight:700;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Faltas acumuladas</div>
-    <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:14px;">
-      ${lista.map(f => `<div style="font-size:12px;background:${O.bg};border-radius:6px;padding:6px 8px;">${f.fecha} — ${f.codigos.map(_discTexto).join(' · ')}</div>`).join('')}
+  _dzModal('⚖️ Aviso de reincidencia', `
+    <div style="text-align:center;margin-bottom:14px;">
+      <div style="width:64px;height:64px;border-radius:50%;background:${D.bg};display:inline-flex;align-items:center;justify-content:center;font-size:32px;box-shadow:0 0 0 6px ${D.bg}88;">🚨</div>
+      <div style="font-size:17px;font-weight:800;color:${D.color};margin-top:12px;">${est.nombre} ya tiene ${lista.length} ${O.plural.toLowerCase()}</div>
+      <div style="font-size:12px;color:var(--texto-suave);margin-top:2px;">${est.grado} "${est.seccion}" · Año ${fechaISO.slice(0, 4)}</div>
     </div>
-    <div style="font-size:12px;color:var(--texto-suave);margin-bottom:12px;">Antes de confirmar, verifica que las faltas anteriores fueron informadas a la familia. La medida la decide Dirección.</div>
+    <div class="dz-note" style="${_dzVars(D.color, D.bg)}margin:0 0 14px;"><div style="color:#3d2a2a;">${base}</div></div>
+    <span class="dz-lbl">Faltas acumuladas</span>
+    <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:14px;">
+      ${lista.map(f => `<div style="font-size:12.5px;background:${O.bg};border-radius:8px;padding:7px 10px;"><b>${f.fecha}</b> — ${f.codigos.map(_discTexto).join(' · ')}</div>`).join('')}
+    </div>
+    <div style="font-size:12px;color:var(--texto-suave);margin-bottom:14px;">Antes de confirmar, verifica que las faltas anteriores fueron informadas a la familia. La medida la decide Dirección.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button id="discBtnEscalar" onclick="discEscalar('${est.id}','${nivelOrigen}','${fechaISO}')" style="flex:1;min-width:180px;padding:11px;background:${D.color};color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;">${D.icono} Registrar como ${D.label.toLowerCase()}</button>
-      <button onclick="document.getElementById('modalDiscAlerta').classList.remove('open')" class="btn btn-ghost">Ahora no</button>
-    </div>`;
-  modal.classList.add('open');
+      <button id="discBtnEscalar" class="dz-btn" style="flex:1;min-width:180px;justify-content:center;background:${D.color};color:#fff;" onclick="discEscalar('${est.id}','${nivelOrigen}','${fechaISO}')">${D.icono} Registrar como ${D.label.toLowerCase()}</button>
+      <button class="dz-btn dz-btn-l" onclick="_dzCerrarModal()">Ahora no</button>
+    </div>`);
 }
 
 async function discEscalar(estudianteId, nivelOrigen, fechaISO) {
@@ -4611,30 +4794,29 @@ async function discEscalar(estudianteId, nivelOrigen, fechaISO) {
     const e = _estudiantesCache.find(x => x.id === estudianteId) || await fsGet('estudiantes', estudianteId);
     const s = await discCalcularEstado(estudianteId, fechaISO);
     const lista = nivelOrigen === 'leve' ? s.levesVig : s.gravesVig;
-    if (lista.length < 3) { notif('ℹ️ Ya no hay 3 faltas pendientes de escalar', 'info'); document.getElementById('modalDiscAlerta').classList.remove('open'); return; }
+    if (lista.length < 3) { notif('ℹ️ Ya no hay 3 faltas pendientes de escalar', 'info'); _dzCerrarModal(); return; }
     const destino = nivelOrigen === 'leve' ? 'grave' : 'muy_grave';
     const codigo = nivelOrigen === 'leve' ? 'G1' : 'MR';
     const hoyISO = _discISOHoy();
-    const ahora = new Date();
     const data = {
       estudianteId, nombre: e.nombre, grado: e.grado, seccion: e.seccion,
       turno: '', area: '',
       fecha: _discIsoADMY(hoyISO), fechaISO: hoyISO, anio: +hoyISO.slice(0, 4), bimestre: _discBimestre(hoyISO),
-      hora: String(ahora.getHours()).padStart(2, '0') + ':' + String(ahora.getMinutes()).padStart(2, '0'),
+      hora: _dzHora(),
       nivel: destino, codigos: [codigo], otroTexto: '',
       medidas: ['derivacion'],
-      hechos: `Reincidencia: ${lista.length} faltas ${nivelOrigen === 'leve' ? 'leves' : 'graves'} registradas en el año escolar (${lista.map(f => f.fecha).join(', ')}).`,
+      hechos: `Reincidencia: ${lista.length} ${nivelOrigen === 'leve' ? 'faltas leves' : 'faltas graves'} registradas en el año escolar (${lista.map(f => f.fecha).join(', ')}).`,
       descargo: '',
       reportadoUid: sesion?.uid || '', reportadoNombre: sesion?.nombre || '', reportadoRol: sesion?.rol || '',
       origen: 'reincidencia', relacionadas: lista.map(f => f.id), reincidenciaId: null,
       pendienteDireccion: true, notificarPadre: true,
-      createdAt: ahora.toISOString(),
+      createdAt: new Date().toISOString(),
     };
     const nuevoId = await fsAdd('faltas', data);
     await Promise.all(lista.map(f => fsUpdate('faltas', f.id, { reincidenciaId: nuevoId })));
-    document.getElementById('modalDiscAlerta').classList.remove('open');
+    _dzCerrarModal();
     notif(`${DISC_NIVELES[destino].icono} Registrada ${DISC_NIVELES[destino].label.toLowerCase()} por reincidencia — ${e.nombre}`, 'success');
-    await discCargarAnio();
+    await dzRefrescar(estudianteId);
     // Una falta grave por reincidencia puede completar 3 graves
     if (destino === 'grave') {
       const s2 = await discCalcularEstado(estudianteId, hoyISO);
@@ -4647,7 +4829,230 @@ async function discEscalar(estudianteId, nivelOrigen, fechaISO) {
   }
 }
 
-// ── Alertas, resumen e historial ─────────────────────────────────
+// Refresca la vista abierta después de un cambio
+async function dzRefrescar(estudianteId) {
+  if (_dzTab === 'consultar' && _dzExp && (!estudianteId || _dzExp.est.id === estudianteId)) await dzAbrirExpediente(_dzExp.est.id, true);
+  else if (_dzTab === 'direccion') { await discCargarAnio(); return; }
+  if (_discPuedeEditar()) discCargarAnio().catch(() => {});
+}
+
+// ══ PESTAÑA 2: CONSULTAR EXPEDIENTE ══════════════════════════════
+function dzRenderConsulta() {
+  const v = document.getElementById('dzVista');
+  if (!v) return;
+  v.innerHTML = `
+    <div class="dz-card">
+      <div class="dz-step"><div class="dz-step-n">🔎</div><div><div class="dz-step-t">Consultar expediente disciplinario</div><div class="dz-step-s">Los registros son confidenciales: solo se muestran al buscar a un estudiante</div></div></div>
+      <div class="dz-search big">
+        <span class="dz-search-ic">🔎</span>
+        <input type="text" id="dzConsultaInput" class="dz-input" placeholder="Escribe los apellidos del estudiante…" autocomplete="off" oninput="dzBuscar('dzConsultaInput','dzConsultaRes','dzAbrirExpediente')">
+        <div id="dzConsultaRes" class="dz-results" style="display:none;"></div>
+      </div>
+    </div>
+    <div id="dzExpediente">
+      <div class="dz-card dz-empty"><div class="ic">🗂️</div><div class="t">Busca un estudiante para ver su expediente</div>
+      <div class="s">Por ejemplo, cuando un padre o madre solicita ver los registros de su hijo(a), escribe sus apellidos y elige al estudiante.</div></div>
+    </div>`;
+  if (_dzExp) dzAbrirExpediente(_dzExp.est.id, true);
+}
+
+async function dzAbrirExpediente(id, mantenerAnio) {
+  const e = _estudiantesCache.find(x => x.id === id) || await fsGet('estudiantes', id);
+  if (!e) return;
+  const res = document.getElementById('dzConsultaRes');
+  if (res) res.style.display = 'none';
+  const inp = document.getElementById('dzConsultaInput');
+  if (inp) inp.value = e.nombre;
+  const cont = document.getElementById('dzExpediente');
+  if (cont) cont.innerHTML = '<div class="dz-card dz-empty"><div class="ic">⏳</div><div class="t">Cargando expediente…</div></div>';
+  let faltas = [];
+  try { faltas = await fsQuery('faltas', FB.where('estudianteId', '==', id)); }
+  catch (err) { console.error(err); if (cont) cont.innerHTML = '<div class="dz-card dz-empty"><div class="ic">❌</div><div class="t">No se pudo cargar</div><div class="s">Revisa las reglas de Firestore para la colección "faltas".</div></div>'; return; }
+  faltas.sort((a, b) => ((b.fechaISO || '') + (b.hora || '') + (b.createdAt || '')).localeCompare((a.fechaISO || '') + (a.hora || '') + (a.createdAt || '')));
+  const anioActual = new Date().getFullYear();
+  const anioPrev = mantenerAnio && _dzExp?.est.id === id ? _dzExp.anio : 'todos';
+  const estadoAnio = await discCalcularEstado(id, anioActual + '-' + (_discISOHoy().slice(5)), faltas);
+  // Se arma el expediente completo antes de publicarlo (evita mezclar dos consultas seguidas)
+  _dzExp = { est: { id: e.id, nombre: e.nombre, grado: e.grado, seccion: e.seccion }, faltas, anio: anioPrev, estadoAnio };
+  dzRenderExpediente();
+}
+
+function dzVerAnio(a) { if (_dzExp) { _dzExp.anio = a; dzRenderExpediente(); } }
+
+function dzRenderExpediente() {
+  const cont = document.getElementById('dzExpediente');
+  if (!cont || !_dzExp) return;
+  const { est, faltas } = _dzExp;
+  const anios = [...new Set(faltas.map(f => f.anio))].sort((a, b) => b - a);
+  const lista = _dzExp.anio === 'todos' ? faltas : faltas.filter(f => f.anio === _dzExp.anio);
+  const cuenta = nv => lista.filter(f => f.nivel === nv).length;
+  const sus = lista.filter(f => f.decisionTipo === 'suspension');
+  const dias = sus.reduce((a, f) => a + (+f.suspensionDias || 0), 0);
+  const stat = (n, l, c, bg, x) => `<div class="dz-stat" style="${_dzVars(c, bg)}"><div class="n">${n}</div><div class="l">${l}</div>${x ? `<div class="x">${x}</div>` : ''}</div>`;
+  const av = _dzExp.estadoAnio ? _dzAvisos(_dzExp.estadoAnio) : [];
+  cont.innerHTML = `
+    <div class="dz-card">
+      <div class="dz-exp-head">
+        <div class="dz-avatar lg">${_dzIniciales(est.nombre)}</div>
+        <div style="flex:1;min-width:200px;">
+          <div class="dz-exp-name">${est.nombre}</div>
+          <div class="dz-exp-sub">${est.grado} — Sección ${est.seccion} · ${faltas.length} registro(s) en total</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="dz-btn dz-btn-l" onclick="dzImprimirExpediente()" ${lista.length ? '' : 'disabled'}>🖨 Imprimir expediente</button>
+          <button class="dz-btn dz-btn-l" onclick="dzCerrarExpediente()">✕ Cerrar</button>
+        </div>
+      </div>
+      ${anios.length > 1 || (anios.length === 1) ? `<div class="dz-yr">
+        <button class="dz-pill ${_dzExp.anio === 'todos' ? 'on' : ''}" onclick="dzVerAnio('todos')">Todos los años</button>
+        ${anios.map(a => `<button class="dz-pill ${_dzExp.anio === a ? 'on' : ''}" onclick="dzVerAnio(${a})">${a}</button>`).join('')}
+      </div>` : ''}
+      <div class="dz-stats">
+        ${stat(cuenta('leve'), 'Faltas leves', DISC_NIVELES.leve.color, DISC_NIVELES.leve.bg)}
+        ${stat(cuenta('grave'), 'Faltas graves', DISC_NIVELES.grave.color, DISC_NIVELES.grave.bg)}
+        ${stat(cuenta('muy_grave'), 'Faltas muy graves', DISC_NIVELES.muy_grave.color, DISC_NIVELES.muy_grave.bg)}
+        ${stat(sus.length, 'Suspensiones', DISC_SUS.color, DISC_SUS.bg, `${dias} día(s) en total`)}
+      </div>
+      ${av.length ? `<div class="dz-note">${av.map(([N, t]) => `<div style="${_dzVars(N.color, N.bg)}">${t}</div>`).join('')}</div>` : ''}
+    </div>
+    ${lista.length ? `<div class="dz-card"><div class="dz-step" style="margin-bottom:10px;"><div class="dz-step-n">📋</div><div><div class="dz-step-t">Historial</div><div class="dz-step-s">Del más reciente al más antiguo</div></div></div>
+      <div class="dz-timeline">${lista.map(dzHtmlFalta).join('')}</div></div>`
+    : `<div class="dz-card dz-empty"><div class="ic">✅</div><div class="t">Sin faltas registradas</div><div class="s">Este estudiante no tiene registros disciplinarios${_dzExp.anio === 'todos' ? '' : ' en ' + _dzExp.anio}.</div></div>`}`;
+}
+function dzCerrarExpediente() { _dzExp = null; dzRenderConsulta(); }
+
+function dzHtmlFalta(f) {
+  const N = DISC_NIVELES[f.nivel] || DISC_NIVELES.leve;
+  const med = _dzMedidasTxt(f);
+  const dec = _dzDecisionTxt(f);
+  return `<div class="dz-tl" style="${_dzNv(f.nivel)}">
+    <div class="dz-tl-h">
+      <div>
+        <div style="font-weight:800;font-size:14px;color:${N.color};">${N.icono} ${N.label}</div>
+        <div class="dz-tl-d">📅 ${f.fecha} ${f.hora || ''} · Bimestre ${f.bimestre}${f.area ? ' · 📍 ' + f.area : ''}<br>👤 ${f.reportadoNombre || ''} (${DISC_ROLES[f.reportadoRol] || 'Otro'})</div>
+      </div>
+      <div class="dz-tags">
+        ${f.origen === 'reincidencia' ? `<span class="dz-tag" style="--c:#6B46C1;">🔁 Reincidencia</span>` : ''}
+        ${f.reincidenciaId ? `<span class="dz-tag o">Acumulada</span>` : ''}
+        ${f.pendienteDireccion ? `<span class="dz-tag" style="--c:#1565C0;">⏳ Pendiente Dirección</span>` : ''}
+        ${f.decisionTipo === 'suspension' ? `<span class="dz-tag" style="--c:${DISC_SUS.color};">⛔ Suspensión ${f.suspensionDias} d</span>` : ''}
+      </div>
+    </div>
+    <div class="dz-tl-f">${(f.codigos || []).map(c => `<div>${_discTexto(c)}${c === 'L8' && f.otroTexto ? ' — <i>' + f.otroTexto + '</i>' : ''}</div>`).join('')}</div>
+    <div class="dz-tl-x"><b>Hechos:</b> ${f.hechos || ''}${f.descargo ? `<br><b>Descargo:</b> ${f.descargo}` : ''}${med ? `<br><b>Medida:</b> ${med}` : ''}</div>
+    ${dec || f.atendidoPor ? `<div class="dz-dec ${f.decisionTipo === 'suspension' ? 'sus' : ''}">🏛️ <b>Dirección:</b> ${dec}${f.atendidoNota ? (dec ? ' — ' : '') + f.atendidoNota : ''}${f.atendidoPor ? ` <span style="opacity:.75;">(${f.atendidoPor})</span>` : ''}</div>` : ''}
+    <div class="dz-act">
+      <button class="dz-btn dz-btn-l" onclick="discImprimir('${f.id}')">🖨 Boleta</button>
+      ${_discPuedeEditar() ? `<button class="dz-btn dz-btn-b" onclick="discDecision('${f.id}')">🏛️ ${f.decisionTipo || f.atendidoPor ? 'Editar decisión' : 'Decisión de Dirección'}</button>` : ''}
+      ${_discPuedeEditar() ? `<button class="dz-btn dz-btn-l" style="color:var(--rojo);" onclick="discEliminar('${f.id}')">🗑 Eliminar</button>` : ''}
+    </div>
+  </div>`;
+}
+
+function _dzBuscarFalta(id) {
+  return (_dzExp?.faltas || []).find(x => x.id === id) || _discFaltasAnio.find(x => x.id === id);
+}
+
+// ── Decisión de Dirección (incluye suspensiones) ─────────────────
+let _dzDec = null;
+function discDecision(id) {
+  const f = _dzBuscarFalta(id);
+  if (!f || !_discPuedeEditar()) return;
+  _dzDec = { id, tipo: f.decisionTipo || '', dias: +f.suspensionDias || 1 };
+  _dzModal('🏛️ Decisión de Dirección', `
+    <div style="font-size:13px;margin-bottom:14px;"><b>${f.nombre}</b> — ${f.grado} "${f.seccion}"<br>
+      <span style="color:var(--texto-suave);">${DISC_NIVELES[f.nivel].icono} ${DISC_NIVELES[f.nivel].label} del ${f.fecha}</span></div>
+    <span class="dz-lbl">Medida decidida</span>
+    <div class="dz-pills" id="dzDecTipos" style="margin-bottom:14px;"></div>
+    <div id="dzDecSus" style="display:none;background:${DISC_SUS.bg};border-radius:12px;padding:12px;margin-bottom:14px;">
+      <span class="dz-lbl" style="color:${DISC_SUS.color};">Días de suspensión (máx. ${DISC_MAX_DIAS_SUSPENSION} días hábiles)</span>
+      <div class="dz-pills" id="dzDecDias" style="margin-bottom:10px;"></div>
+      <span class="dz-lbl" style="color:${DISC_SUS.color};">Desde</span>
+      <input type="date" id="dzDecDesde" class="dz-input" value="${f.suspensionDesde || _discISOHoy()}">
+    </div>
+    <span class="dz-lbl">Observación / acuerdos</span>
+    <textarea id="dzDecNota" rows="3" class="dz-input" placeholder="Ej.: reunión con la madre, compromiso firmado, acompañamiento psicológico…">${f.atendidoNota || ''}</textarea>
+    <div style="display:flex;gap:8px;margin-top:14px;">
+      <button class="dz-btn dz-btn-p" style="flex:1;justify-content:center;" id="dzDecGuardar" onclick="discGuardarDecision()">💾 Guardar decisión</button>
+      <button class="dz-btn dz-btn-l" onclick="_dzCerrarModal()">Cancelar</button>
+    </div>`);
+  dzRenderDecision();
+}
+function dzRenderDecision() {
+  document.getElementById('dzDecTipos').innerHTML = DISC_DECISIONES.map(d => `<button class="dz-pill ${_dzDec.tipo === d.c ? 'on' : ''}" onclick="_dzDec.tipo='${d.c}';dzRenderDecision()">${d.t}</button>`).join('');
+  document.getElementById('dzDecSus').style.display = _dzDec.tipo === 'suspension' ? 'block' : 'none';
+  const dd = [];
+  for (let i = 1; i <= DISC_MAX_DIAS_SUSPENSION; i++) dd.push(`<button class="dz-pill ${_dzDec.dias === i ? 'on' : ''}" onclick="_dzDec.dias=${i};dzRenderDecision()">${i} día${i > 1 ? 's' : ''}</button>`);
+  document.getElementById('dzDecDias').innerHTML = dd.join('');
+}
+async function discGuardarDecision() {
+  if (!_dzDec?.tipo) { notif('⚠️ Elige la medida decidida', 'warning'); return; }
+  const f = _dzBuscarFalta(_dzDec.id);
+  const btn = document.getElementById('dzDecGuardar');
+  btn.disabled = true; btn.textContent = '⏳ Guardando…';
+  const esSus = _dzDec.tipo === 'suspension';
+  try {
+    await fsUpdate('faltas', _dzDec.id, {
+      decisionTipo: _dzDec.tipo,
+      suspensionDias: esSus ? _dzDec.dias : null,
+      suspensionDesde: esSus ? (document.getElementById('dzDecDesde').value || _discISOHoy()) : null,
+      atendidoNota: document.getElementById('dzDecNota').value.trim(),
+      atendidoPor: sesion?.nombre || 'Dirección',
+      atendidoEn: new Date().toISOString(),
+      pendienteDireccion: false,
+    });
+    _dzCerrarModal();
+    notif('✅ Decisión registrada', 'success');
+    await dzRefrescar(f?.estudianteId);
+    if (esSus && f) {
+      const s = await discCalcularEstado(f.estudianteId, f.fechaISO || _discISOHoy());
+      if (s.suspensiones.length >= 3) notif(`⛔ ${f.nombre} ya tiene ${s.suspensiones.length} suspensiones en el año: puede evaluarse la separación definitiva.`, 'warning');
+      else if (s.suspensiones.length === 2) notif(`⛔ ${f.nombre} ya tiene 2 suspensiones en el año: corresponde evaluar matrícula condicional.`, 'warning');
+    }
+  } catch (e) {
+    console.error(e);
+    notif('❌ No se pudo guardar', 'error');
+    btn.disabled = false; btn.textContent = '💾 Guardar decisión';
+  }
+}
+
+async function discEliminar(id) {
+  const f = _dzBuscarFalta(id);
+  if (!f) return;
+  if (f.reincidenciaId) { alert('Esta falta ya se usó para una reincidencia. Elimina primero la falta de reincidencia.'); return; }
+  if (!confirm(`¿Eliminar esta falta de ${f.nombre} (${f.fecha})?`)) return;
+  try {
+    // Si era una reincidencia, las faltas acumuladas vuelven a contar
+    await Promise.all((f.relacionadas || []).map(rid => fsUpdate('faltas', rid, { reincidenciaId: null })));
+    await fsDelete('faltas', id);
+    notif('🗑 Falta eliminada', 'info');
+    await dzRefrescar(f.estudianteId);
+  } catch (e) { notif('❌ No se pudo eliminar', 'error'); }
+}
+
+// ══ PESTAÑA 3: DIRECCIÓN (solo admin) ════════════════════════════
+async function discCargarAnio() {
+  const v = document.getElementById('dzVista');
+  if (v && _dzTab === 'direccion') v.innerHTML = '<div class="dz-card dz-empty"><div class="ic">⏳</div><div class="t">Cargando…</div></div>';
+  const anio = new Date().getFullYear();
+  try {
+    _discFaltasAnio = await fsQuery('faltas', FB.where('anio', '==', anio));
+  } catch (e) {
+    console.error(e);
+    _discFaltasAnio = [];
+    if (v && _dzTab === 'direccion') v.innerHTML = '<div class="dz-card dz-empty"><div class="ic">❌</div><div class="t">No se pudo cargar</div><div class="s">Verifica que las reglas de Firestore incluyan la colección "faltas".</div></div>';
+    return;
+  }
+  _discFaltasAnio.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  dzActualizarBadge();
+  if (_dzTab === 'direccion') dzRenderDireccion();
+}
+function dzActualizarBadge() {
+  if (!_discPuedeEditar()) return;
+  _dzPend = _discFaltasAnio.filter(f => f.pendienteDireccion).length;
+  dzRenderTabs();
+}
+
 function _discAgruparPorEstudiante(lista) {
   const m = new Map();
   for (const f of lista) {
@@ -4657,26 +5062,69 @@ function _discAgruparPorEstudiante(lista) {
   return [...m.values()];
 }
 
-function discRenderAlertas() {
-  const cont = document.getElementById('discAlertas');
-  if (!cont) return;
-  const hoyISO = _discISOHoy(), bim = _discBimestre(hoyISO);
-  const items = [];
-  for (const g of _discAgruparPorEstudiante(_discVisibles())) {
-    const lv = g.faltas.filter(f => f.nivel === 'leve' && !f.reincidenciaId);
-    const gv = g.faltas.filter(f => f.nivel === 'grave' && !f.reincidenciaId);
+function dzRenderDireccion() {
+  const v = document.getElementById('dzVista');
+  if (!v) return;
+  const anio = new Date().getFullYear(), bim = _discBimestre(_discISOHoy());
+  const F = _discFaltasAnio;
+  const cuenta = nv => F.filter(f => f.nivel === nv).length;
+  const sus = F.filter(f => f.decisionTipo === 'suspension');
+  const pend = F.filter(f => f.pendienteDireccion);
+  const stat = (n, l, c, bg, x) => `<div class="dz-stat" style="${_dzVars(c, bg)}"><div class="n">${n}</div><div class="l">${l}</div>${x ? `<div class="x">${x}</div>` : ''}</div>`;
+  const alertas = [];
+  for (const g of _discAgruparPorEstudiante(F)) {
+    const lv = g.faltas.filter(f => f.nivel === 'leve' && !f.reincidenciaId).length;
+    const gv = g.faltas.filter(f => f.nivel === 'grave' && !f.reincidenciaId).length;
     const lb = g.faltas.filter(f => f.nivel === 'leve' && f.bimestre === bim).length;
-    if (lv.length >= 3) items.push({ g, tipo: 'leve', n: lv.length, txt: `${lv.length} faltas leves → amerita FALTA GRAVE` , col: DISC_NIVELES.grave.color });
-    if (gv.length >= 3) items.push({ g, tipo: 'grave', n: gv.length, txt: `${gv.length} faltas graves → amerita FALTA MUY GRAVE (RI)`, col: DISC_NIVELES.muy_grave.color });
-    if (lb >= 3) items.push({ g, tipo: null, txt: `${lb} faltas leves en el bimestre ${bim} → evaluar suspensión`, col: '#555' });
+    const ns = g.faltas.filter(f => f.decisionTipo === 'suspension').length;
+    if (lv >= 3) alertas.push({ g, tipo: 'leve', txt: `${lv} faltas leves → amerita falta grave por reincidencia`, N: DISC_NIVELES.grave });
+    if (gv >= 3) alertas.push({ g, tipo: 'grave', txt: `${gv} faltas graves → amerita falta muy grave (RI)`, N: DISC_NIVELES.muy_grave });
+    if (lb >= 3) alertas.push({ g, txt: `${lb} faltas leves en el bimestre ${bim} → evaluar suspensión`, N: DISC_NIVELES.leve });
+    if (ns >= 3) alertas.push({ g, txt: `${ns} suspensiones en el año → evaluar separación definitiva`, N: DISC_SUS });
+    else if (ns === 2) alertas.push({ g, txt: '2 suspensiones en el año → evaluar matrícula condicional', N: DISC_SUS });
   }
-  if (!items.length) { cont.innerHTML = '<div style="font-size:13px;color:var(--texto-suave);padding:4px;">✅ No hay estudiantes con reincidencia pendiente.</div>'; return; }
-  cont.innerHTML = items.map(it => `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-left:4px solid ${it.col};background:${it.col}10;border-radius:0 8px 8px 0;padding:8px 12px;margin-bottom:6px;">
-      <div><div style="font-size:13px;font-weight:700;">${it.g.nombre} — ${it.g.grado} "${it.g.seccion}"</div>
-      <div style="font-size:12px;color:${it.col};font-weight:600;">${it.txt}</div></div>
-      ${it.tipo ? `<button class="btn btn-sm" style="background:${it.col};color:#fff;" onclick="discAbrirAlerta('${it.g.id}','${it.tipo}')">Revisar</button>` : ''}
-    </div>`).join('');
+  const filaAlerta = a => `<div class="dz-alert" style="${_dzVars(a.N.color, a.N.bg)}">
+      <div style="display:flex;gap:12px;align-items:center;"><div class="dz-avatar">${_dzIniciales(a.g.nombre)}</div>
+      <div><div class="dz-rn">${a.g.nombre} <span class="dz-rs">· ${a.g.grado} "${a.g.seccion}"</span></div><div class="m">${a.txt}</div></div></div>
+      <div style="display:flex;gap:6px;">
+        ${a.tipo ? `<button class="dz-btn" style="background:${a.N.color};color:#fff;font-size:12.5px;padding:8px 13px;" onclick="discAbrirAlerta('${a.g.id}','${a.tipo}')">Revisar</button>` : ''}
+        <button class="dz-btn dz-btn-l" onclick="dzIrExpediente('${a.g.id}')">Ver expediente</button>
+      </div></div>`;
+  const filaPend = f => `<div class="dz-alert" style="${_dzNv(f.nivel)}">
+      <div style="display:flex;gap:12px;align-items:center;"><div class="dz-avatar">${_dzIniciales(f.nombre)}</div>
+      <div><div class="dz-rn">${f.nombre} <span class="dz-rs">· ${f.grado} "${f.seccion}"</span></div>
+      <div class="m">${DISC_NIVELES[f.nivel].icono} ${DISC_NIVELES[f.nivel].label} · ${f.fecha} · ${(f.codigos || []).map(c => c).join(', ')}</div></div></div>
+      <div style="display:flex;gap:6px;">
+        <button class="dz-btn dz-btn-b" onclick="discDecision('${f.id}')">🏛️ Decidir</button>
+        <button class="dz-btn dz-btn-l" onclick="dzIrExpediente('${f.estudianteId}')">Ver expediente</button>
+      </div></div>`;
+  v.innerHTML = `
+    <div class="dz-card">
+      <div class="dz-step"><div class="dz-step-n">📊</div><div><div class="dz-step-t">Resumen ${anio}</div><div class="dz-step-s">Solo números; los registros se ven en cada expediente</div></div></div>
+      <div class="dz-stats">
+        ${stat(cuenta('leve'), 'Faltas leves', DISC_NIVELES.leve.color, DISC_NIVELES.leve.bg)}
+        ${stat(cuenta('grave'), 'Faltas graves', DISC_NIVELES.grave.color, DISC_NIVELES.grave.bg)}
+        ${stat(cuenta('muy_grave'), 'Faltas muy graves', DISC_NIVELES.muy_grave.color, DISC_NIVELES.muy_grave.bg)}
+        ${stat(sus.length, 'Suspensiones', DISC_SUS.color, DISC_SUS.bg, `${sus.reduce((a, f) => a + (+f.suspensionDias || 0), 0)} día(s)`)}
+        ${stat(pend.length, 'Pendientes', '#1565C0', '#E8F1FD', 'de decisión')}
+      </div>
+    </div>
+    <div class="dz-card">
+      <div class="dz-step"><div class="dz-step-n">🚨</div><div><div class="dz-step-t">Alertas</div><div class="dz-step-s">Reincidencias y suspensiones acumuladas</div></div></div>
+      ${alertas.length ? alertas.map(filaAlerta).join('') : '<div class="dz-empty" style="padding:18px;"><div class="s">✅ No hay alertas por ahora.</div></div>'}
+    </div>
+    <div class="dz-card">
+      <div class="dz-step"><div class="dz-step-n">⏳</div><div><div class="dz-step-t">Pendientes de decisión</div><div class="dz-step-s">Faltas graves y muy graves derivadas a Dirección</div></div></div>
+      ${pend.length ? pend.map(filaPend).join('') : '<div class="dz-empty" style="padding:18px;"><div class="s">✅ No hay faltas pendientes.</div></div>'}
+    </div>`;
+}
+
+async function dzIrExpediente(id) {
+  _dzTab = 'consultar';
+  dzRenderTabs();
+  _dzExp = null;
+  dzRenderConsulta();
+  await dzAbrirExpediente(id);
 }
 
 async function discAbrirAlerta(estudianteId, nivelOrigen) {
@@ -4685,150 +5133,92 @@ async function discAbrirAlerta(estudianteId, nivelOrigen) {
   const hoyISO = _discISOHoy();
   const s = await discCalcularEstado(estudianteId, hoyISO);
   const lista = nivelOrigen === 'leve' ? s.levesVig : s.gravesVig;
-  if (lista.length < 3) { notif('ℹ️ Ya fue atendido', 'info'); await discCargarAnio(); return; }
+  if (lista.length < 3) { notif('ℹ️ Ya fue atendido', 'info'); await dzRefrescar(); return; }
   discMostrarAlerta({ id: estudianteId, nombre: e.nombre, grado: e.grado, seccion: e.seccion }, nivelOrigen, lista, hoyISO);
 }
 
-function discRenderStats() {
-  const cont = document.getElementById('discStats');
-  if (!cont) return;
-  const vis = _discVisibles();
-  const cuenta = nv => vis.filter(f => f.nivel === nv).length;
-  const pend = vis.filter(f => f.pendienteDireccion).length;
-  const card = (num, label, col, ic) => `<div style="background:${col}12;border:1px solid ${col}33;border-radius:10px;padding:12px;text-align:center;">
-    <div style="font-size:22px;">${ic}</div><div style="font-size:24px;font-weight:800;color:${col};">${num}</div>
-    <div style="font-size:11px;color:var(--texto-suave);font-weight:600;">${label}</div></div>`;
-  const top = _discAgruparPorEstudiante(vis)
-    .map(g => ({ ...g, peso: g.faltas.reduce((a, f) => a + DISC_NIVELES[f.nivel].orden, 0) }))
-    .sort((a, b) => b.peso - a.peso).slice(0, 5);
-  cont.innerHTML = `
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px;">
-      ${card(cuenta('leve'), 'Faltas leves', DISC_NIVELES.leve.color, '🟡')}
-      ${card(cuenta('grave'), 'Faltas graves', DISC_NIVELES.grave.color, '🟠')}
-      ${card(cuenta('muy_grave'), 'Faltas muy graves', DISC_NIVELES.muy_grave.color, '🔴')}
-      ${card(pend, 'Pendientes de Dirección', '#1565C0', '⏳')}
-    </div>
-    ${top.length ? `<div style="font-size:11px;font-weight:700;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Estudiantes con más faltas</div>
-    ${top.map(g => `<div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid var(--borde);">
-      <span>${g.nombre} <span style="color:var(--texto-suave);font-size:11px;">${g.grado} "${g.seccion}"</span></span>
-      <span>${['leve', 'grave', 'muy_grave'].map(nv => { const n = g.faltas.filter(f => f.nivel === nv).length; return n ? `<span style="color:${DISC_NIVELES[nv].color};font-weight:700;margin-left:8px;">${DISC_NIVELES[nv].icono}${n}</span>` : ''; }).join('')}</span>
-    </div>`).join('')}` : ''}`;
+// ══ IMPRESIÓN ════════════════════════════════════════════════════
+function _dzImprimirHtml(html) {
+  const ifr = document.createElement('iframe');
+  ifr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  document.body.appendChild(ifr);
+  const d = ifr.contentWindow.document;
+  d.open(); d.write(html); d.close();
+  let hecho = false;
+  const imprimir = () => { if (hecho) return; hecho = true; try { ifr.contentWindow.focus(); ifr.contentWindow.print(); } catch (e) {} setTimeout(() => ifr.remove(), 60000); };
+  const img = d.querySelector('img');
+  if (img && !img.complete) { img.onload = img.onerror = imprimir; setTimeout(imprimir, 2500); } else setTimeout(imprimir, 300);
 }
+const _DZ_ENCABEZADO = (titulo) => `<div class="h"><img src="${new URL('logo.jpeg', location.href).href}" onerror="this.style.display='none'"><div>
+  <div class="h1">I.E. N.° 0148 "MAESTRO VÍCTOR RAÚL HAYA DE LA TORRE"</div>
+  <div class="h2">"SER EL MEJOR, ES LO PRIMERO"</div>
+  <div class="h3">${titulo}</div></div></div>`;
+const _DZ_CSS_PRINT = `*{box-sizing:border-box}body{font-family:Arial,sans-serif;font-size:11px;color:#111;margin:0}
+  .b{border:2px solid #c0392b;border-radius:6px;padding:8px}
+  .h{display:flex;align-items:center;gap:10px;justify-content:center;text-align:center;margin-bottom:6px}
+  .h img{width:54px;height:54px;object-fit:contain}.h1{color:#c0392b;font-weight:800;font-size:14px}.h2{font-style:italic;font-weight:700;color:#c0392b}.h3{font-weight:800;font-size:13px;color:#1a3c6e}
+  table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{border:1px solid #999;padding:4px 6px;vertical-align:top;text-align:left}
+  .lbl{font-weight:700;font-size:10px}`;
 
-function discRenderHistorial() {
-  const cont = document.getElementById('discHistorial');
-  if (!cont) return;
-  const q = (document.getElementById('discFiltroTexto')?.value || '').trim().toLowerCase();
-  const nv = document.getElementById('discFiltroNivel')?.value || '';
-  const est = document.getElementById('discFiltroEstado')?.value || '';
-  let lista = _discVisibles();
-  if (q) lista = lista.filter(f => (f.nombre || '').toLowerCase().includes(q));
-  if (nv) lista = lista.filter(f => f.nivel === nv);
-  if (est === 'pendiente') lista = lista.filter(f => f.pendienteDireccion);
-  if (!lista.length) { cont.innerHTML = '<div style="font-size:13px;color:var(--texto-suave);padding:8px;">Sin faltas registradas.</div>'; return; }
-  cont.innerHTML = lista.slice(0, 100).map(f => {
-    const N = DISC_NIVELES[f.nivel] || DISC_NIVELES.leve;
-    const medidas = (f.medidas || []).map(m => (DISC_MEDIDAS.find(x => x.c === m) || {}).t || m).join(' · ');
-    return `<div style="background:${N.bg};border:1px solid ${N.color}33;border-left:4px solid ${N.color};border-radius:10px;padding:10px 14px;">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
-        <div>
-          <div style="font-size:13px;font-weight:700;">${f.nombre} — ${f.grado} "${f.seccion}"</div>
-          <div style="font-size:11px;color:var(--texto-suave);margin-top:2px;">${f.fecha} ${f.hora || ''} · Bim. ${f.bimestre} · ${f.reportadoNombre || ''} (${DISC_ROLES[f.reportadoRol] || 'Otro'})${f.area ? ' · ' + f.area : ''}</div>
-        </div>
-        <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
-          <span style="font-size:11px;padding:2px 8px;border-radius:99px;background:${N.color};color:#fff;font-weight:700;">${N.icono} ${N.corto}</span>
-          ${f.origen === 'reincidencia' ? '<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:#6c3483;color:#fff;font-weight:700;">🔁 Reincidencia</span>' : ''}
-          ${f.reincidenciaId ? '<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:#7f8c8d;color:#fff;font-weight:700;">Acumulada</span>' : ''}
-          ${f.pendienteDireccion ? '<span style="font-size:11px;padding:2px 8px;border-radius:99px;background:#1565C0;color:#fff;font-weight:700;">⏳ Dirección</span>' : ''}
-        </div>
-      </div>
-      <div style="font-size:12.5px;margin-top:6px;line-height:1.45;">${(f.codigos || []).map(c => '• ' + _discTexto(c) + (c === 'L8' && f.otroTexto ? ' — ' + f.otroTexto : '')).join('<br>')}</div>
-      <div style="font-size:12.5px;color:#444;margin-top:6px;line-height:1.45;"><strong>Hechos:</strong> ${f.hechos || ''}</div>
-      ${f.descargo ? `<div style="font-size:12.5px;color:#444;margin-top:4px;"><strong>Descargo:</strong> ${f.descargo}</div>` : ''}
-      ${medidas ? `<div style="font-size:12px;color:#444;margin-top:4px;"><strong>Medida:</strong> ${medidas}</div>` : ''}
-      ${f.atendidoPor ? `<div style="font-size:12px;color:#1e8449;margin-top:4px;">✅ Atendido por ${f.atendidoPor} — ${f.atendidoNota || ''}</div>` : ''}
-      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
-        <button class="btn btn-ghost btn-sm" onclick="discImprimir('${f.id}')">🖨 Imprimir boleta</button>
-        ${_discPuedeEditar() && f.pendienteDireccion ? `<button class="btn btn-sm" style="background:#1565C0;color:#fff;" onclick="discMarcarAtendido('${f.id}')">✅ Marcar atendido</button>` : ''}
-        ${_discPuedeEditar() ? `<button class="btn btn-ghost btn-sm" style="color:var(--rojo);" onclick="discEliminar('${f.id}')">🗑 Eliminar</button>` : ''}
-      </div>
-    </div>`;
-  }).join('');
-}
-
-async function discMarcarAtendido(id) {
-  const nota = prompt('Medida decidida por Dirección (ej.: reunión con la familia, suspensión de 2 días, compromiso firmado):');
-  if (nota === null) return;
-  try {
-    await fsUpdate('faltas', id, { pendienteDireccion: false, atendidoPor: sesion?.nombre || 'Dirección', atendidoNota: nota.trim(), atendidoEn: new Date().toISOString() });
-    notif('✅ Marcado como atendido', 'success');
-    await discCargarAnio();
-  } catch (e) { notif('❌ No se pudo actualizar', 'error'); }
-}
-
-async function discEliminar(id) {
-  const f = _discFaltasAnio.find(x => x.id === id);
-  if (!f) return;
-  let msg = `¿Eliminar esta falta de ${f.nombre} (${f.fecha})?`;
-  if (f.reincidenciaId) msg += '\n\nOJO: esta falta ya se usó para una reincidencia. Elimina primero la falta de reincidencia.';
-  if (f.reincidenciaId) { alert(msg); return; }
-  if (!confirm(msg)) return;
-  try {
-    // Si era una reincidencia, las faltas acumuladas vuelven a contar
-    await Promise.all((f.relacionadas || []).map(rid => fsUpdate('faltas', rid, { reincidenciaId: null })));
-    await fsDelete('faltas', id);
-    notif('🗑 Falta eliminada', 'info');
-    await discCargarAnio();
-  } catch (e) { notif('❌ No se pudo eliminar', 'error'); }
-}
-
-// ── Impresión de la boleta (mismo formato que la boleta física) ──
+// Boleta individual (mismo formato que la boleta física)
 function discImprimir(id) {
-  const f = _discFaltasAnio.find(x => x.id === id);
+  const f = _dzBuscarFalta(id);
   if (!f) return;
   const marca = (c) => (f.codigos || []).includes(c) ? '☒' : '☐';
   const col = (nv, titulo) => `<td class="col"><div class="th th-${nv}">${titulo}</div>${DISC_FALTAS[nv].filter(x => !x.soloSistema || (f.codigos || []).includes(x.c)).map(x =>
     `<div class="it">${marca(x.c)} ${x.t}${x.c === 'L8' && f.otroTexto ? ' <u>' + f.otroTexto + '</u>' : ''}</div>`).join('')}</td>`;
   const med = DISC_MEDIDAS.map(m => `<span class="med">${(f.medidas || []).includes(m.c) ? '☒' : '☐'} ${m.t}</span>`).join('');
-  const logo = new URL('logo.jpeg', location.href).href;
-  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Boleta disciplinaria — ${f.nombre}</title><style>
-    @page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;font-size:11px;color:#111;margin:0}
-    .b{border:2px solid #c0392b;border-radius:6px;padding:8px}
-    .h{display:flex;align-items:center;gap:10px;justify-content:center;text-align:center;margin-bottom:6px}
-    .h img{width:54px;height:54px;object-fit:contain}.h1{color:#c0392b;font-weight:800;font-size:14px}.h2{font-style:italic;font-weight:700;color:#c0392b}.h3{font-weight:800;font-size:13px;color:#1a3c6e}
-    table{width:100%;border-collapse:collapse}td{border:1px solid #999;padding:4px 6px;vertical-align:top}
-    .lbl{font-weight:700;font-size:10px}.col{width:33.3%;padding:0}.th{font-weight:800;text-align:center;padding:5px;font-size:11px}
+  const dec = _dzDecisionTxt(f);
+  _dzImprimirHtml(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Boleta disciplinaria — ${f.nombre}</title><style>
+    @page{size:A4 landscape;margin:10mm}${_DZ_CSS_PRINT}
+    .col{width:33.3%;padding:0}.th{font-weight:800;text-align:center;padding:5px;font-size:11px}
     .th-leve{background:#d6eaf8}.th-grave{background:#fadbd8}.th-muy_grave{background:#f5cba7}
-    .it{padding:3px 6px;line-height:1.3}.med{display:inline-block;margin-right:14px}table{table-layout:fixed}
+    .it{padding:3px 6px;line-height:1.3}.med{display:inline-block;margin-right:14px}
     .firmas{display:flex;justify-content:space-around;margin-top:46px;text-align:center}.firmas div{border-top:1px solid #000;width:22%;padding-top:4px;font-size:10px}
   </style></head><body><div class="b">
-    <div class="h"><img src="${logo}" onerror="this.style.display='none'"><div>
-      <div class="h1">I.E. N.° 0148 "MAESTRO VÍCTOR RAÚL HAYA DE LA TORRE"</div>
-      <div class="h2">"SER EL MEJOR, ES LO PRIMERO"</div>
-      <div class="h3">BOLETA DE REGISTRO DE INCIDENCIA DISCIPLINARIA (D.S. N.° 021-2026-MINEDU)</div></div></div>
+    ${_DZ_ENCABEZADO('BOLETA DE REGISTRO DE INCIDENCIA DISCIPLINARIA (D.S. N.° 021-2026-MINEDU)')}
     <table>
       <tr><td colspan="2"><span class="lbl">ESTUDIANTE:</span> ${f.nombre}</td><td><span class="lbl">GRADO/SECCIÓN:</span> ${f.grado} "${f.seccion}"</td><td><span class="lbl">TURNO:</span> ${f.turno === 'M' ? '☒' : '☐'} M ${f.turno === 'T' ? '☒' : '☐'} T</td></tr>
       <tr><td colspan="2"><span class="lbl">DOCENTE / AUXILIAR / OTRO (LO REPORTA):</span> ${f.reportadoNombre || ''} (${DISC_ROLES[f.reportadoRol] || 'Otro'})</td><td><span class="lbl">ÁREA/LUGAR:</span> ${f.area || ''}</td><td><span class="lbl">FECHA:</span> ${f.fecha} &nbsp; <span class="lbl">HORA:</span> ${f.hora || ''}</td></tr>
     </table>
     <table style="margin-top:-1px"><tr>${col('leve', 'A. FALTAS LEVES (Atención Docente)')}${col('grave', 'B. FALTAS GRAVES (Reportar a Dirección 24h)')}${col('muy_grave', 'C. FALTAS MUY GRAVES (Derivación Inmediata)')}</tr></table>
     <table style="margin-top:-1px"><tr><td><span class="lbl">MEDIDA ADOPTADA:</span> ${med}</td></tr>
-      <tr><td style="min-height:60px;height:60px"><span class="lbl">OBSERVACIONES / DESCRIPCIÓN DE LOS HECHOS:</span> ${f.hechos || ''}</td></tr>
+      <tr><td style="height:60px"><span class="lbl">OBSERVACIONES / DESCRIPCIÓN DE LOS HECHOS:</span> ${f.hechos || ''}</td></tr>
       ${f.descargo ? `<tr><td><span class="lbl">VERSIÓN DEL ESTUDIANTE (DESCARGO):</span> ${f.descargo}</td></tr>` : ''}
-      ${f.atendidoPor ? `<tr><td><span class="lbl">DECISIÓN DE DIRECCIÓN:</span> ${f.atendidoNota || ''} — ${f.atendidoPor}</td></tr>` : ''}
+      ${dec || f.atendidoNota ? `<tr><td><span class="lbl">DECISIÓN DE DIRECCIÓN:</span> ${dec}${f.atendidoNota ? ' — ' + f.atendidoNota : ''} ${f.atendidoPor ? '(' + f.atendidoPor + ')' : ''}</td></tr>` : ''}
     </table>
     <div class="firmas"><div>Quien reporta</div><div>Estudiante</div><div>Padre / Madre / Apoderado</div><div>Dirección</div></div>
-  </div></body></html>`;
-  const ifr = document.createElement('iframe');
-  ifr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
-  document.body.appendChild(ifr);
-  const d = ifr.contentWindow.document;
-  d.open(); d.write(html); d.close();
-  const imprimir = () => { try { ifr.contentWindow.focus(); ifr.contentWindow.print(); } catch (e) {} setTimeout(() => ifr.remove(), 60000); };
-  const img = d.querySelector('img');
-  if (img && !img.complete) { img.onload = img.onerror = imprimir; setTimeout(imprimir, 2500); } else setTimeout(imprimir, 300);
+  </div></body></html>`);
 }
 
-// ── Vista del apoderado ──────────────────────────────────────────
+// Expediente completo del estudiante (para entregar copia a la familia)
+function dzImprimirExpediente() {
+  if (!_dzExp) return;
+  const { est, faltas } = _dzExp;
+  const lista = _dzExp.anio === 'todos' ? faltas : faltas.filter(f => f.anio === _dzExp.anio);
+  const cuenta = nv => lista.filter(f => f.nivel === nv).length;
+  const sus = lista.filter(f => f.decisionTipo === 'suspension');
+  const filas = lista.map(f => `<tr>
+    <td>${f.fecha}<br>${f.hora || ''}</td>
+    <td><b>${DISC_NIVELES[f.nivel].corto}</b>${f.origen === 'reincidencia' ? '<br>(reincidencia)' : ''}</td>
+    <td>${(f.codigos || []).map(c => _discTexto(c) + (c === 'L8' && f.otroTexto ? ' — ' + f.otroTexto : '')).join('<br>')}</td>
+    <td>${f.hechos || ''}</td>
+    <td>${_dzMedidasTxt(f)}${_dzDecisionTxt(f) ? '<br><b>Dirección:</b> ' + _dzDecisionTxt(f) : ''}${f.atendidoNota ? '<br>' + f.atendidoNota : ''}</td>
+    <td>${f.reportadoNombre || ''}</td></tr>`).join('');
+  _dzImprimirHtml(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Expediente — ${est.nombre}</title><style>
+    @page{size:A4 portrait;margin:12mm}${_DZ_CSS_PRINT}
+    th{background:#fadbd8;font-size:10px}td{font-size:10px;overflow-wrap:anywhere}.res{display:flex;gap:8px;margin:8px 0}.res div{flex:1;border:1px solid #999;border-radius:4px;padding:6px;text-align:center}.res b{display:block;font-size:16px}
+    .firmas{display:flex;justify-content:space-around;margin-top:50px;text-align:center}.firmas div{border-top:1px solid #000;width:30%;padding-top:4px;font-size:10px}
+  </style></head><body><div class="b">
+    ${_DZ_ENCABEZADO('EXPEDIENTE DISCIPLINARIO DEL ESTUDIANTE (D.S. N.° 021-2026-MINEDU)')}
+    <table><tr><td><span class="lbl">ESTUDIANTE:</span> ${est.nombre}</td><td><span class="lbl">GRADO/SECCIÓN:</span> ${est.grado} "${est.seccion}"</td><td><span class="lbl">PERIODO:</span> ${_dzExp.anio === 'todos' ? 'Todos los años' : _dzExp.anio}</td><td><span class="lbl">EMITIDO:</span> ${getFecha()}</td></tr></table>
+    <div class="res"><div><b>${cuenta('leve')}</b>Faltas leves</div><div><b>${cuenta('grave')}</b>Faltas graves</div><div><b>${cuenta('muy_grave')}</b>Faltas muy graves</div><div><b>${sus.length}</b>Suspensiones (${sus.reduce((a, f) => a + (+f.suspensionDias || 0), 0)} días)</div></div>
+    <table><tr><th style="width:11%">Fecha</th><th style="width:13%">Nivel</th><th style="width:21%">Falta</th><th style="width:25%">Hechos</th><th style="width:18%">Medida</th><th style="width:12%">Reporta</th></tr>${filas}</table>
+    <div class="firmas"><div>Dirección</div><div>Padre / Madre / Apoderado</div></div>
+  </div></body></html>`);
+}
+
+// ══ VISTA DEL APODERADO ══════════════════════════════════════════
 async function discCargarParaPadre(hijos) {
   const mapa = {};
   for (const h of hijos) {
@@ -4843,21 +5233,23 @@ async function discCargarParaPadre(hijos) {
 function discHtmlPadre(docs) {
   if (!docs || !docs.length) return '';
   return `<div style="margin-top:14px;border-top:1px solid var(--borde);padding-top:12px;">
-    <div style="font-size:10px;font-weight:700;color:#C0392B;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">⚖️ Registro disciplinario</div>
+    <div style="font-size:10px;font-weight:700;color:#C53030;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">⚖️ Registro disciplinario</div>
     ${docs.map(f => {
       const N = DISC_NIVELES[f.nivel] || DISC_NIVELES.leve;
-      const medidas = (f.medidas || []).map(m => (DISC_MEDIDAS.find(x => x.c === m) || {}).t || m).join(' · ');
-      return `<div style="background:${N.bg};border-left:3px solid ${N.color};border-radius:0 8px 8px 0;padding:10px 12px;margin-bottom:6px;">
+      const medidas = _dzMedidasTxt(f);
+      const dec = _dzDecisionTxt(f);
+      return `<div style="background:${N.bg};border-left:3px solid ${N.color};border-radius:0 10px 10px 0;padding:10px 12px;margin-bottom:6px;">
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap;">
-          <span style="font-size:11px;padding:2px 8px;border-radius:99px;background:${N.color};color:#fff;font-weight:600;">${N.icono} ${N.label}</span>
+          <span style="font-size:11px;padding:2px 9px;border-radius:99px;background:${N.color};color:#fff;font-weight:700;">${N.icono} ${N.label}</span>
           <span style="font-size:10px;color:${N.color};">${f.fecha} ${f.hora || ''}</span>
         </div>
         <div style="font-size:13px;color:#333;line-height:1.5;">${(f.codigos || []).map(c => _discTexto(c) + (c === 'L8' && f.otroTexto ? ' — ' + f.otroTexto : '')).join('<br>')}</div>
         ${medidas ? `<div style="font-size:11px;color:#555;margin-top:4px;">Medida: ${medidas}</div>` : ''}
-        ${f.nivel !== 'leve' ? '<div style="font-size:11px;color:#555;margin-top:4px;">Dirección se comunicará con usted para una reunión.</div>' : ''}
+        ${dec ? `<div style="font-size:11px;color:#4527a0;margin-top:4px;font-weight:600;">Dirección: ${dec}</div>` : ''}
+        ${f.nivel !== 'leve' && !dec ? '<div style="font-size:11px;color:#555;margin-top:4px;">Dirección se comunicará con usted para una reunión.</div>' : ''}
       </div>`;
     }).join('')}
-    <div style="font-size:10px;color:#888;">Puede solicitar copia de la boleta completa en Dirección.</div>
+    <div style="font-size:10px;color:#888;">Puede solicitar copia de la boleta o del expediente completo en Dirección.</div>
   </div>`;
 }
 
