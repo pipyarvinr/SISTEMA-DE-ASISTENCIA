@@ -464,6 +464,7 @@ tr.row-alerta{background:#ffe8e8;border-left:3px solid var(--rojo);}
       <div style="font-size:11px;color:#999;margin-bottom:4px;text-transform:uppercase;letter-spacing:1px;">⚡ Desarrollado por</div>
       <div style="font-size:15px;font-weight:800;color:#e8000d;">Yarvin RS</div>
       <div style="font-size:12px;color:#555;margin-top:3px;">Profesor de Innovación Pedagógica</div>
+      <div style="font-size:11px;color:#999;margin-top:8px;font-weight:700;">Versión 2026-12-10c</div>
     </div>
   </div>
 </div>
@@ -499,7 +500,7 @@ tr.row-alerta{background:#ffe8e8;border-left:3px solid var(--rojo);}
         <div style="font-size:9px;color:rgba(255,255,255,.35);margin-bottom:2px;">⚡ Desarrollado por</div>
         <div style="font-size:11px;font-weight:700;color:rgba(255,255,255,.6);">Yarvin RS</div>
         <div style="font-size:9px;color:rgba(255,255,255,.3);margin-top:1px;">Profesor de Innovación Pedagógica</div>
-        <div style="font-size:10px;color:rgba(255,255,255,.55);margin-top:6px;font-weight:700;">Versión 2026-12-10b</div>
+        <div style="font-size:10px;color:rgba(255,255,255,.55);margin-top:6px;font-weight:700;">Versión 2026-12-10c</div>
       </div>
     </div>
   </aside>
@@ -1048,7 +1049,7 @@ tr.row-alerta{background:#ffe8e8;border-left:3px solid var(--rojo);}
                 <h2>Disciplina Escolar</h2>
                 <p>Registro de incidencias disciplinarias de la IE N.° 0148</p>
               </div>
-              <span class="dz-badge-dec">D.S. N.° 021-2026-MINEDU</span>
+              <span class="dz-badge-dec">D.S. N.° 021-2026-MINEDU · Versión 2026-12-10c</span>
             </div>
           </div>
           <div class="dz-tabs" id="dzTabs"></div>
@@ -4521,7 +4522,13 @@ function dzCalcularSuspension(desdeISO, dias) {
 // Estado de una suspensión registrada, a la fecha de hoy
 function dzCuentaSuspension(f) {
   if (f.decisionTipo !== 'suspension' || !f.suspensionDesde) return null;
-  const cal = (f.suspensionFechas && f.suspensionRegreso)
+  // El personal recalcula siempre con los días sin clases registrados AHORA (así todas las
+  // pantallas coinciden aunque se agregue un feriado después). El apoderado no puede leer
+  // los días especiales, así que usa las fechas guardadas al decidir la suspensión.
+  const vivo = sesion?.rol === 'padre'
+    ? !!window._dzDiasEspPadreOK
+    : (typeof _diasEspecialesCargado !== 'undefined' && _diasEspecialesCargado && !!sesion?.rol);
+  const cal = (!vivo && f.suspensionFechas && f.suspensionRegreso)
     ? { fechas: f.suspensionFechas, inicio: f.suspensionFechas[0], fin: f.suspensionFechas[f.suspensionFechas.length - 1], regreso: f.suspensionRegreso }
     : dzCalcularSuspension(f.suspensionDesde, +f.suspensionDias || 1);
   const hoy = _discISOHoy();
@@ -4593,7 +4600,7 @@ function dzBloquesSuspension(faltas, excluirId) {
     // Empieza un bloque nuevo solo si hay días de clase entre una suspensión y la otra
     if (!actual || c.inicio > actual.regreso) { actual = { fechas: [], regreso: null, n: 0, ids: [] }; bloques.push(actual); }
     const desde = actual.regreso && actual.regreso > c.inicio ? actual.regreso : c.inicio;
-    const cal = dzCalcularSuspension(desde, c.total);
+    const cal = desde === c.inicio ? { fechas: c.fechas, regreso: c.regreso } : dzCalcularSuspension(desde, c.total);
     actual.fechas.push(...cal.fechas);
     actual.regreso = cal.regreso;
     actual.n++; actual.ids.push(f.id);
@@ -5072,6 +5079,15 @@ async function dzAbrirExpediente(id, mantenerAnio) {
   dzRenderExpediente();
 }
 
+// Comprueba, con la misma regla que usa el escáner, si hoy se bloqueará su ingreso
+async function dzDiagnosticoEscaner() {
+  const d = document.getElementById('dzDiag');
+  if (!d || !_dzExp) return;
+  const c = await dzSuspendidoHoy(_dzExp.est.id);
+  d.innerHTML = c
+    ? `<div style="font-size:12.5px;padding:9px 11px;border-radius:10px;background:#FFF0F0;color:#9b1c1c;border:1px solid #fecaca;font-weight:700;">⛔ Hoy el escáner bloquea su ingreso: al pasar su QR saldrá "ESTUDIANTE SUSPENDIDO".</div>`
+    : `<div style="font-size:12.5px;padding:9px 11px;border-radius:10px;background:#F0FFF4;color:#22543d;border:1px solid #c6f6d5;">ℹ️ Hoy no es día de suspensión: el escáner lo deja ingresar.</div>`;
+}
 function dzVerAnio(a) { if (_dzExp) { _dzExp.anio = a; dzRenderExpediente(); } }
 
 function dzRenderExpediente() {
@@ -5108,12 +5124,18 @@ function dzRenderExpediente() {
         ${stat(cuenta('muy_grave'), 'Faltas muy graves', DISC_NIVELES.muy_grave.color, DISC_NIVELES.muy_grave.bg)}
         ${stat(sus.length, 'Suspensiones', DISC_SUS.color, DISC_SUS.bg, `${dias} día(s) en total`)}
       </div>
-      ${_dzExp.estadoAnio?.suspensionActiva ? `<div style="margin-top:14px;">${dzHtmlCuenta(_dzExp.estadoAnio.suspensionActiva)}</div>` : ''}
+      ${_dzExp.estadoAnio?.suspensionActiva ? `<div style="margin-top:14px;">${dzHtmlCuenta(_dzExp.estadoAnio.suspensionActiva)}</div><div id="dzDiag" style="margin-top:8px;"></div>` : ''}
+      ${(() => {
+        const n = x => _dzNorm(x).replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+        const dups = _estudiantesCache.filter(x => x.id !== est.id && n(x.nombre) === n(est.nombre));
+        return dups.length ? `<div style="margin-top:8px;font-size:12.5px;padding:9px 11px;border-radius:10px;background:#FFF4E5;color:#8a4b00;border:1px solid #fde3b8;">⚠️ <b>Hay ${dups.length + 1} estudiantes registrados con este mismo nombre</b> (${[est, ...dups].map(x => x.grado + ' "' + x.seccion + '"').join(', ')}). Si su QR pertenece al otro registro, el escáner no sabrá que está suspendido. Revisa en Administración y elimina el duplicado.</div>` : '';
+      })()}
       ${av.length ? `<div class="dz-note">${av.map(([N, t]) => `<div style="${_dzVars(N.color, N.bg)}">${t}</div>`).join('')}</div>` : ''}
     </div>
     ${lista.length ? `<div class="dz-card"><div class="dz-step" style="margin-bottom:10px;"><div class="dz-step-n">📋</div><div><div class="dz-step-t">Historial</div><div class="dz-step-s">Del más reciente al más antiguo</div></div></div>
       <div class="dz-timeline">${lista.map(dzHtmlFalta).join('')}</div></div>`
     : `<div class="dz-card dz-empty"><div class="ic">✅</div><div class="t">Sin faltas registradas</div><div class="s">Este estudiante no tiene registros disciplinarios${_dzExp.anio === 'todos' ? '' : ' en ' + _dzExp.anio}.</div></div>`}`;
+  dzDiagnosticoEscaner();
 }
 function dzCerrarExpediente() { _dzExp = null; dzRenderConsulta(); }
 
@@ -5471,6 +5493,15 @@ function dzImprimirExpediente() {
 // ══ VISTA DEL APODERADO ══════════════════════════════════════════
 async function discCargarParaPadre(hijos) {
   const mapa = {};
+  // Días sin clases (feriados), para calcular igual que el colegio la fecha de regreso.
+  // Requiere la regla de lectura de 'diasEspeciales' para apoderados; si no, se usan las fechas guardadas.
+  if (!window._dzDiasEspPadreOK) {
+    try {
+      const snap = await FB.getDocs(FB.collection(FB.db, 'diasEspeciales'));
+      _diasEspecialesCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      window._dzDiasEspPadreOK = true;
+    } catch (e) {}
+  }
   for (const h of hijos) {
     try {
       const docs = await fsQuery('faltas', FB.where('estudianteId', '==', h.id));
