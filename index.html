@@ -499,7 +499,7 @@ tr.row-alerta{background:#ffe8e8;border-left:3px solid var(--rojo);}
         <div style="font-size:9px;color:rgba(255,255,255,.35);margin-bottom:2px;">⚡ Desarrollado por</div>
         <div style="font-size:11px;font-weight:700;color:rgba(255,255,255,.6);">Yarvin RS</div>
         <div style="font-size:9px;color:rgba(255,255,255,.3);margin-top:1px;">Profesor de Innovación Pedagógica</div>
-        <div style="font-size:10px;color:rgba(255,255,255,.55);margin-top:6px;font-weight:700;">Versión 2026-12-10</div>
+        <div style="font-size:10px;color:rgba(255,255,255,.55);margin-top:6px;font-weight:700;">Versión 2026-12-10b</div>
       </div>
     </div>
   </aside>
@@ -3912,12 +3912,20 @@ async function registrarManualPresente(id,nombre,grado,seccion) {
   if (!ventanaActiva && sesion?.rol !== 'admin') { notif('⏰ Inicia la sesión primero (botón ▶)','error'); return; }
   if (sesion?.grados?.length && !sesion.grados.includes(grado)) { notif('❌ No tienes permiso sobre ese grado','error'); return; }
   if (sesion?.secciones?.length && !sesion.secciones.includes(seccion)) { notif('❌ No tienes permiso sobre esa sección','error'); return; }
+  // ⛔ CONTROL DE SUSPENSIÓN
+  if (await dzBloquearSiSuspendido(id, nombre, grado, seccion)) return;
   const fecha = getFecha();
   const existente = _asistenciaHoyCache?.find(a=>a.estudianteId===id && a.fecha===fecha);
   if (existente) { notif(`⚠️ ${nombre} ya fue registrado hoy`,'warning'); return; }
   const hora = new Date().toLocaleTimeString('es-PE');
   const nuevoRegM = { estudianteId:id, nombre, grado, seccion, fecha, hora, estado:'puntual', registradoPor: sesion?.uid||'manual' };
-  await fsAdd('asistencia', nuevoRegM);
+  // FIX-DUPLICADOS: mismo ID fijo por alumno y día que el escáner
+  const _idDiaM = id + '_' + fecha.replace(/\//g, '-');
+  try {
+    const _prev = await fsGet('asistencia', _idDiaM);
+    if (_prev && _prev.estado !== 'ausente') { notif(`⚠️ ${nombre} ya fue registrado hoy${_prev.hora ? ' a las ' + _prev.hora : ''}`,'warning'); return; }
+  } catch(_) {}
+  await fsSet('asistencia', _idDiaM, nuevoRegM);
   notif(`✅ Presente — ${nombre} — ${grado} "${seccion}" — ${hora}`,'success');
   if (_asistenciaHoyCache) _asistenciaHoyCache.push(nuevoRegM); else _asistenciaHoyCache = [nuevoRegM];
   renderListaAsistencia(); cargarTablaAsistencia(); actualizarStats();
@@ -3947,11 +3955,19 @@ async function registrarManualTardanza(id,nombre,grado,seccion) {
   if (!ventanaActiva && sesion?.rol !== 'admin') { notif('⏰ Inicia la sesión primero (botón ▶)','error'); return; }
   if (sesion?.grados?.length && !sesion.grados.includes(grado)) { notif('❌ No tienes permiso sobre ese grado','error'); return; }
   if (sesion?.secciones?.length && !sesion.secciones.includes(seccion)) { notif('❌ No tienes permiso sobre esa sección','error'); return; }
+  // ⛔ CONTROL DE SUSPENSIÓN
+  if (await dzBloquearSiSuspendido(id, nombre, grado, seccion)) return;
   const fecha=getFecha(), hora=new Date().toLocaleTimeString('es-PE');
   const existe3=_asistenciaHoyCache?.find(a=>a.estudianteId===id && a.fecha===fecha);
   if(existe3){notif('⚠️ Ya tiene registro hoy','warning');return;}
   const nuevoRegT={estudianteId:id,nombre,grado,seccion,fecha,hora,estado:'tardanza',registradoPor:'manual'};
-  await fsAdd('asistencia', nuevoRegT);
+  // FIX-DUPLICADOS: mismo ID fijo por alumno y día que el escáner
+  const _idDiaM = id + '_' + fecha.replace(/\//g, '-');
+  try {
+    const _prev = await fsGet('asistencia', _idDiaM);
+    if (_prev && _prev.estado !== 'ausente') { notif(`⚠️ ${nombre} ya fue registrado hoy${_prev.hora ? ' a las ' + _prev.hora : ''}`,'warning'); return; }
+  } catch(_) {}
+  await fsSet('asistencia', _idDiaM, nuevoRegT);
   if (_asistenciaHoyCache) _asistenciaHoyCache.push(nuevoRegT); else _asistenciaHoyCache = [nuevoRegT];
   notif('⏰ Tardanza registrada: '+nombre,'info');
   document.getElementById('manualInput').value='';
@@ -5495,7 +5511,8 @@ function discHtmlPadre(docs) {
 // deje ingresar o lo lleve a Dirección. El intento queda anotado en su expediente.
 let _dzSuspCache = null, _dzSuspCacheTs = 0;
 async function dzCargarSuspendidosHoy(forzar) {
-  if (!forzar && _dzSuspCache && Date.now() - _dzSuspCacheTs < 5 * 60 * 1000) return _dzSuspCache;
+  // Se vuelve a consultar cada 30 segundos, para enterarse pronto de suspensiones registradas en otro equipo
+  if (!forzar && _dzSuspCache && Date.now() - _dzSuspCacheTs < 30 * 1000) return _dzSuspCache;
   const todas = await fsQuery('faltas', FB.where('decisionTipo', '==', 'suspension'));
   const hoy = _discISOHoy();
   const mapa = new Map();
@@ -5509,9 +5526,28 @@ async function dzCargarSuspendidosHoy(forzar) {
   return mapa;
 }
 function dzInvalidarSuspendidos() { _dzSuspCacheTs = 0; }
+// Para los botones manuales (Presente / Tardanza): si está suspendido, muestra el aviso y bloquea
+async function dzBloquearSiSuspendido(id, nombre, grado, seccion) {
+  const c = await dzSuspendidoHoy(id);
+  if (!c) return false;
+  dzAlertaSuspendido({ nombre, grado, seccion }, c);
+  dzRegistrarIntento(c);
+  return true;
+}
+// En cada escaneo se consulta a Firebase el estado ACTUAL del estudiante (así se
+// detecta al instante una suspensión registrada desde otro equipo).
 async function dzSuspendidoHoy(estudianteId) {
-  // Si no hay conexión, no se bloquea la asistencia
-  try { return (await dzCargarSuspendidosHoy()).get(estudianteId) || null; } catch (e) { console.warn(e); return null; }
+  try {
+    const faltas = await fsQuery('faltas', FB.where('estudianteId', '==', estudianteId));
+    const hoy = _discISOHoy();
+    const c = dzSuspensionActiva(faltas.filter(f => f.decisionTipo === 'suspension'));
+    if (c && c.estado === 'en_curso' && c.fechas.includes(hoy)) return { ...c, faltaId: c.ids[c.ids.length - 1] };
+    return null;
+  } catch (e) {
+    console.warn(e);
+    // Sin conexión: se usa la última lista conocida; si tampoco hay, no se bloquea
+    try { return (_dzSuspCache && _dzSuspCache.get(estudianteId)) || null; } catch (_) { return null; }
+  }
 }
 
 function dzAlertaSuspendido(est, c) {
