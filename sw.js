@@ -1,6 +1,7 @@
-// ══ SERVICE WORKER — AsistenciaQR v3 ══
-// Cambia CACHE_VERSION cada vez que publiques cambios
-const CACHE_VERSION = 'asistencia-v4';
+// ══ SERVICE WORKER — AsistenciaQR ══
+// Cambia CACHE_VERSION cada vez que publiques cambios en index.html.
+// Así cada tablet detecta la versión nueva y muestra el aviso "Nueva versión disponible".
+const CACHE_VERSION = 'asistencia-v5'; // Versión 2026-12-10
 
 const ARCHIVOS_ESENCIALES = [
   './index.html',
@@ -8,22 +9,30 @@ const ARCHIVOS_ESENCIALES = [
   './logo.jpeg'
 ];
 
-// ── INSTALL: cachea los archivos esenciales ──
+// ── INSTALL: cachea los archivos esenciales y se activa de inmediato ──
+// (Antes esperaba un mensaje SKIP_WAITING que solo se enviaba al tocar el aviso,
+// pero el aviso solo aparecía después de SKIP_WAITING: nunca se activaba.)
 self.addEventListener('install', e => {
   e.waitUntil(
-    caches.open(CACHE_VERSION).then(cache => cache.addAll(ARCHIVOS_ESENCIALES))
+    caches.open(CACHE_VERSION)
+      .then(cache => cache.addAll(ARCHIVOS_ESENCIALES.map(u => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
   );
-  // NO llamar skipWaiting aquí — esperará a que no haya clientes activos,
-  // o hasta que el index.html llame postMessage({ type: 'SKIP_WAITING' })
 });
 
-// ── ACTIVATE: borra cachés viejos ──
+// ── ACTIVATE: borra cachés viejos y avisa a las pantallas abiertas ──
 self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_VERSION).map(k => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    const viejos = keys.filter(k => k !== CACHE_VERSION);
+    await Promise.all(viejos.map(k => caches.delete(k)));
+    await self.clients.claim();
+    // Solo es "actualización" si había una versión anterior (no en la primera instalación)
+    if (viejos.length) {
+      const clients = await self.clients.matchAll({ type: 'window' });
+      clients.forEach(c => c.postMessage({ type: 'SW_UPDATED' }));
+    }
+  })());
 });
 
 // ── FETCH: red primero, caché como respaldo ──
@@ -32,27 +41,30 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
   // No interceptar Firebase, Google Fonts, CDNs — dejar pasar directo
-  if (!url.origin.includes(self.location.origin)) return;
+  if (url.origin !== self.location.origin) return;
+
+  // La página (index.html) siempre se revalida con el servidor, para no quedarse
+  // con una copia vieja guardada por el navegador o por GitHub Pages.
+  const esPagina = e.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/');
+  const red = esPagina
+    ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })
+    : fetch(e.request);
 
   e.respondWith(
-    fetch(e.request)
+    red
       .then(res => {
-        // Guardar copia fresca en caché
-        const copia = res.clone();
-        caches.open(CACHE_VERSION).then(cache => cache.put(e.request, copia));
+        // Guardar copia fresca solo si la respuesta es válida
+        if (res && res.ok) {
+          const copia = res.clone();
+          caches.open(CACHE_VERSION).then(cache => cache.put(e.request, copia));
+        }
         return res;
       })
       .catch(() => caches.match(e.request)) // si no hay red, usar caché
   );
 });
 
-// ── MESSAGE: recibe SKIP_WAITING desde index.html ──
+// ── MESSAGE: compatibilidad con el botón "Actualizar" de index.html ──
 self.addEventListener('message', e => {
-  if (e.data && e.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
-    // Avisar a todos los clientes que el SW se actualizó
-    self.clients.matchAll({ type: 'window' }).then(clients => {
-      clients.forEach(c => c.postMessage({ type: 'SW_UPDATED' }));
-    });
-  }
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
