@@ -499,6 +499,7 @@ tr.row-alerta{background:#ffe8e8;border-left:3px solid var(--rojo);}
         <div style="font-size:9px;color:rgba(255,255,255,.35);margin-bottom:2px;">⚡ Desarrollado por</div>
         <div style="font-size:11px;font-weight:700;color:rgba(255,255,255,.6);">Yarvin RS</div>
         <div style="font-size:9px;color:rgba(255,255,255,.3);margin-top:1px;">Profesor de Innovación Pedagógica</div>
+        <div style="font-size:10px;color:rgba(255,255,255,.55);margin-top:6px;font-weight:700;">Versión 2026-12-10</div>
       </div>
     </div>
   </aside>
@@ -1835,7 +1836,7 @@ async function finalizarYMarcarAusentes() {
     if(!sinRegistro.length){ notif('✅ Todos los estudiantes ya tienen registro hoy','success'); return; }
     const hora = new Date().toLocaleTimeString('es-PE');
     for(const e of sinRegistro){
-      await fsAdd('asistencia',{estudianteId:e.id,nombre:e.nombre,grado:e.grado,seccion:e.seccion,fecha,hora,estado:'ausente',registradoPor:'auto-cierre'});
+      await fsSet('asistencia', e.id + '_' + fecha.replace(/\//g, '-'), {estudianteId:e.id,nombre:e.nombre,grado:e.grado,seccion:e.seccion,fecha,hora,estado:'ausente',registradoPor:'auto-cierre'});
     }
     notif('✅ '+sinRegistro.length+' estudiante(s) marcados como ausentes','success');
     renderListaAsistencia(); cargarTablaAsistencia(); actualizarStats();
@@ -2195,10 +2196,32 @@ async function registrarAsistencia(qrData) {
       nombre=est.nombre; grado=est.grado; seccion=est.seccion;
     }
     if (sesion?.grados?.length && !sesion.grados.includes(grado)) { notif('❌ No tienes permiso sobre ese grado','error'); return false; }
+    // ⛔ CONTROL DE SUSPENSIÓN: un estudiante suspendido no registra asistencia
+    const _susp = await dzSuspendidoHoy(estudianteId);
+    if (_susp) {
+      dzAlertaSuspendido({ nombre, grado, seccion }, _susp);
+      dzRegistrarIntento(_susp);
+      return false;
+    }
     const fecha = getFecha();
     // Verificar duplicado en cache antes de ir a Firestore
-    const yaRegistrado = _asistenciaHoyCache?.find(a => a.estudianteId===estudianteId && a.fecha===fecha);
-    if (yaRegistrado) { notif(`⚠️ ${nombre} ya fue registrado hoy`,'warning'); return false; }
+    // FIX-MEMORIA: la memoria de esta tablet puede estar desactualizada (un registro que
+    // alguien desmarcó, o un 'ausente' de un estudiante que llegó tarde). Si la memoria
+    // dice "ya registrado", se confirma con Firebase antes de rechazar el escaneo.
+    let ausentesPrevios = [];
+    const enMemoria = (_asistenciaHoyCache || []).filter(a => a.estudianteId===estudianteId && a.fecha===fecha);
+    if (enMemoria.length) {
+      let reales = null;
+      try { reales = await fsQuery('asistencia', FB.where('fecha','==',fecha), FB.where('estudianteId','==',estudianteId)); } catch(_) {}
+      if (reales === null) { // sin conexión: se usa la memoria
+        if (enMemoria.some(a => a.estado !== 'ausente')) { notif(`⚠️ ${nombre} ya fue registrado hoy`,'warning'); return false; }
+        reales = enMemoria;
+      }
+      _asistenciaHoyCache = (_asistenciaHoyCache || []).filter(a => !(a.estudianteId===estudianteId && a.fecha===fecha)).concat(reales);
+      const presente = reales.find(a => a.estado !== 'ausente');
+      if (presente) { notif(`⚠️ ${nombre} ya fue registrado hoy${presente.hora ? ' a las ' + presente.hora : ''}`,'warning'); return false; }
+      ausentesPrevios = reales; // solo figuraba como ausente: llegó tarde, se corrige
+    }
     const ahora = new Date();
     const hora = ahora.toLocaleTimeString('es-PE');
     const hh = ahora.getHours(), mm = ahora.getMinutes();
@@ -2214,17 +2237,23 @@ async function registrarAsistencia(qrData) {
     const idDia = estudianteId + '_' + fecha.replace(/\//g, '-');
     try {
       const previo = await fsGet('asistencia', idDia);
-      if (previo) {
+      if (previo && previo.estado !== 'ausente') {
         if (_asistenciaHoyCache) _asistenciaHoyCache.push(previo);
-        notif(`⚠️ ${nombre} ya fue registrado hoy (en otro dispositivo)`,'warning');
+        notif(`⚠️ ${nombre} ya fue registrado hoy${previo.hora ? ' a las ' + previo.hora : ''} (en otro dispositivo)`,'warning');
         return false;
       }
+      if (previo) ausentesPrevios.push(previo); // figuraba como ausente: se reemplaza
     } catch(_) { /* sin conexión: se registra igual con el ID fijo */ }
     await fsSet('asistencia', idDia, nuevoReg);
-    // Actualizar cache local para que el siguiente escaneo sea instantáneo
-    if (_asistenciaHoyCache) _asistenciaHoyCache.push(nuevoReg); else _asistenciaHoyCache = [nuevoReg];
+    // Si figuraba como ausente con otro registro, se borra ese 'ausente'
+    for (const a of ausentesPrevios) {
+      if (a.id && a.id !== idDia) { try { await fsDelete('asistencia', a.id); } catch(_) {} }
+    }
+    // Actualizar memoria local para que el siguiente escaneo sea instantáneo
+    _asistenciaHoyCache = (_asistenciaHoyCache || []).filter(a => !(a.estudianteId===estudianteId && a.fecha===fecha));
+    _asistenciaHoyCache.push({ id: idDia, ...nuevoReg });
     const estadoLabel = estado==='puntual'?'✅ Puntual':estado==='tardanza'?'⏰ Tardanza':'❌ Ausente';
-    notif(`${estadoLabel} — ${nombre} — ${grado} "${seccion}" — ${hora}`,'success');
+    notif(`${estadoLabel} — ${nombre} — ${grado} "${seccion}" — ${hora}${ausentesPrevios.length ? ' (estaba marcado como ausente: corregido)' : ''}`,'success');
     setTimeout(() => { renderListaAsistencia(); cargarTablaAsistencia(); actualizarStats(); }, 0);
     return true;
   } catch(err) {
@@ -2258,6 +2287,8 @@ async function renderListaAsistencia() {
   const justifs = todasJustifsHoy.filter(j=>j.fecha===fecha && j.estado==='aprobado');
   const justifSet = new Set(justifs.map(j=>j.estudianteId));
   if (!lista.length) { c.innerHTML='<div style="padding:24px;text-align:center;color:var(--texto-suave);grid-column:1/-1;">📭 Sin estudiantes</div>'; return; }
+  let _suspMap = new Map();
+  try { _suspMap = await dzCargarSuspendidosHoy(); } catch (e) {}
   c.innerHTML = lista.map(e => {
     const regHoy=asist.find(a=>a.estudianteId===e.id);
     const just=justifSet.has(e.id);
@@ -2268,7 +2299,7 @@ async function renderListaAsistencia() {
     return `<div class="student-card ${cls}">
       <div class="student-name">${e.nombre}</div>
       <div class="student-grade">${e.grado} — Sección ${e.seccion}</div>
-      <div style="margin-top:8px;">${badge}</div>
+      <div style="margin-top:8px;">${(!est && _suspMap.has(e.id)) ? '<span class="badge" style="background:#5B3CC4;color:#fff;">⛔ Suspendido</span>' : badge}</div>
       <div style="display:flex;gap:5px;margin-top:8px;flex-wrap:wrap;justify-content:center;">
         ${presSet.has(e.id)
           ? `<button class="btn btn-ghost btn-sm" onclick="desmarcarAsistencia('${e.id}','${e.nombre.replace(/'/g,"\\'")}')">↩ Desmarcar</button>`
@@ -2286,6 +2317,8 @@ async function desmarcarAsistencia(estudianteId, nombre) {
   const fecha=getFecha();
   const asist=await fsQuery('asistencia',FB.where('fecha','==',fecha),FB.where('estudianteId','==',estudianteId));
   for(const a of asist) await fsDelete('asistencia',a.id);
+  // FIX-MEMORIA: quitarlo también de la memoria de esta tablet
+  _asistenciaHoyCache = (_asistenciaHoyCache || []).filter(a => !(a.estudianteId===estudianteId && a.fecha===fecha));
   notif('↩ Asistencia desmarcada: '+nombre,'info');
   renderListaAsistencia(); cargarTablaAsistencia(); actualizarStats();
 }
@@ -3902,7 +3935,7 @@ async function registrarManualAusente(id,nombre,grado,seccion) {
   const existe2=_asistenciaHoyCache?.find(a=>a.estudianteId===id && a.fecha===fecha);
   if(existe2){notif('⚠️ Ya tiene registro hoy','warning');return;}
   const nuevoRegA={estudianteId:id,nombre,grado,seccion,fecha,hora,estado:'ausente',registradoPor:'manual'};
-  await fsAdd('asistencia', nuevoRegA);
+  await fsSet('asistencia', id + '_' + fecha.replace(/\//g, '-'), nuevoRegA);
   if (_asistenciaHoyCache) _asistenciaHoyCache.push(nuevoRegA); else _asistenciaHoyCache = [nuevoRegA];
   notif('❌ Ausencia registrada: '+nombre,'info');
   document.getElementById('manualInput').value='';
@@ -3950,7 +3983,9 @@ function lectorKeydown(e) {
     if (ok) {
       status.innerHTML = '<span style="color:var(--verde);">✅ Registrado correctamente</span>';
     } else {
-      status.innerHTML = '<span style="color:var(--rojo);">⚠️ QR no reconocido o ya registrado</span>';
+      status.innerHTML = document.getElementById('dzSuspOverlay')
+        ? '<span style="color:#5B3CC4;font-weight:700;">⛔ Estudiante suspendido: no ingresar</span>'
+        : '<span style="color:var(--rojo);">⚠️ QR no reconocido o ya registrado</span>';
     }
     // Mantener foco para el siguiente escaneo
     setTimeout(() => { document.getElementById('lectorInput')?.focus(); }, 200);
@@ -4485,30 +4520,47 @@ function dzCuentaSuspension(f) {
     habilesRestantes: cal.fechas.filter(x => x >= hoy).length,
   };
 }
+// Días de suspensión que le quedan (cuenta regresiva: 3, 2, 1…). Solo cuenta
+// días de clase; sábados, domingos y feriados no restan.
+function _dzRestantes(c) {
+  const hoy = _discISOHoy();
+  if (c.estado === 'programada') return c.total;
+  if (c.estado === 'cumplida') return 0;
+  return c.fechas.filter(x => x >= hoy).length;
+}
+function _dzTituloCuenta(c) {
+  const hoy = _discISOHoy();
+  const r = _dzRestantes(c);
+  if (c.estado === 'cumplida') return `Suspensión cumplida · regresó el ${_dzFechaLarga(c.regreso)}`;
+  if (c.estado === 'programada') return `Suspensión de ${c.total} día(s) · empieza el ${_dzFechaLarga(c.inicio)}`;
+  if (r === 0) return 'Suspensión terminada';
+  if (r === 1 && c.fechas.includes(hoy)) return 'Hoy es su último día de suspensión';
+  return `Le ${r === 1 ? 'queda 1 día' : `quedan ${r} días`} de suspensión`;
+}
 function dzTextoRegreso(c) {
   if (!c) return '';
-  if (c.estado === 'cumplida') return `Suspensión cumplida · regresó el ${_dzFechaLarga(c.regreso)}`;
-  const cuando = c.diasParaRegresar === 1 ? 'mañana' : `en ${c.diasParaRegresar} días`;
-  if (c.estado === 'programada') return `Inicia el ${_dzFechaLarga(c.inicio)} · regresa ${cuando} (${_dzFechaLarga(c.regreso)})`;
-  return `Regresa ${cuando}: ${_dzFechaLarga(c.regreso)}`;
+  if (c.estado === 'cumplida') return _dzTituloCuenta(c);
+  return `${_dzTituloCuenta(c)} · regresa a clases el ${_dzFechaLarga(c.regreso)}`;
 }
 // Tarjeta visual con la cuenta regresiva
 function dzHtmlCuenta(c, compacto) {
   if (!c) return '';
-  const pct = c.estado === 'cumplida' ? 100 : c.estado === 'programada' ? 0 : Math.round(((c.diaActual - 1) / c.total) * 100 + (100 / c.total) / 2);
+  const r = _dzRestantes(c);
   const col = c.estado === 'cumplida' ? '#2F855A' : DISC_SUS.color;
   const bg = c.estado === 'cumplida' ? '#F0FFF4' : DISC_SUS.bg;
-  const num = c.estado === 'cumplida' ? '✓' : c.diasParaRegresar;
-  const sub = c.estado === 'cumplida' ? 'cumplida' : (c.diasParaRegresar === 1 ? 'día' : 'días');
-  const varias = c.n > 1 ? ` (${c.n} suspensiones seguidas)` : '';
-  const lineaEstado = c.estado === 'en_curso' ? `Día ${c.diaActual} de ${c.total} de suspensión${varias}`
-    : c.estado === 'programada' ? `Suspensión programada · ${c.total} día(s) hábil(es)${varias}` : `${c.total} día(s) hábil(es) cumplidos`;
+  const num = c.estado === 'cumplida' ? '✓' : r;
+  const sub = c.estado === 'cumplida' ? 'cumplida' : (r === 1 ? 'día' : 'días');
+  const pct = c.estado === 'cumplida' ? 0 : Math.round((r / c.total) * 100); // la barra se va vaciando
+  const varias = c.n > 1 ? ` · ${c.n} suspensiones seguidas` : '';
+  const linea = c.estado === 'cumplida'
+    ? `${c.total} día(s) de suspensión, del ${_dzFechaCorta(c.inicio)} al ${_dzFechaCorta(c.fin)}`
+    : `🏫 Regresa a clases el <b>${_dzFechaLarga(c.regreso)}</b> · suspensión de ${c.total} día(s), del ${_dzFechaCorta(c.inicio)} al ${_dzFechaCorta(c.fin)}${varias}`;
   return `<div class="dz-cuenta ${compacto ? 'cmp' : ''}" style="${_dzVars(col, bg)}">
     <div class="dz-cuenta-n"><b>${num}</b><span>${sub}</span></div>
     <div style="flex:1;min-width:0;">
-      <div class="dz-cuenta-t">${c.estado === 'cumplida' ? '✅' : '⏳'} ${dzTextoRegreso(c)}</div>
-      <div class="dz-cuenta-s">${lineaEstado} · del ${_dzFechaCorta(c.inicio)} al ${_dzFechaCorta(c.fin)}</div>
-      <div class="dz-cuenta-bar"><i style="width:${pct}%"></i></div>
+      <div class="dz-cuenta-t">${c.estado === 'cumplida' ? '✅' : '⏳'} ${_dzTituloCuenta(c)}</div>
+      <div class="dz-cuenta-s">${linea}</div>
+      ${c.estado === 'cumplida' ? '' : `<div class="dz-cuenta-bar"><i style="width:${pct}%"></i></div>`}
     </div>
   </div>`;
 }
@@ -5069,6 +5121,7 @@ function dzHtmlFalta(f) {
     <div class="dz-tl-f">${(f.codigos || []).map(c => `<div>${_discTexto(c)}${c === 'L8' && f.otroTexto ? ' — <i>' + f.otroTexto + '</i>' : ''}</div>`).join('')}</div>
     <div class="dz-tl-x"><b>Hechos:</b> ${f.hechos || ''}${f.descargo ? `<br><b>Descargo:</b> ${f.descargo}` : ''}${med ? `<br><b>Medida:</b> ${med}` : ''}</div>
     ${dec || f.atendidoPor ? `<div class="dz-dec ${f.decisionTipo === 'suspension' ? 'sus' : ''}">🏛️ <b>Dirección:</b> ${dec}${f.atendidoNota ? (dec ? ' — ' : '') + f.atendidoNota : ''}${f.atendidoPor ? ` <span style="opacity:.75;">(${f.atendidoPor})</span>` : ''}</div>` : ''}
+    ${_dzHtmlIntentos(f)}
     <div class="dz-act">
       <button class="dz-btn dz-btn-l" onclick="discImprimir('${f.id}')">🖨 Boleta</button>
       ${_discPuedeEditar() ? `<button class="dz-btn dz-btn-b" onclick="discDecision('${f.id}')">🏛️ ${f.decisionTipo || f.atendidoPor ? 'Editar decisión' : 'Decisión de Dirección'}</button>` : ''}
@@ -5167,6 +5220,7 @@ async function discGuardarDecision() {
       pendienteDireccion: false,
     });
     _dzCerrarModal();
+    dzInvalidarSuspendidos();
     notif('✅ Decisión registrada', 'success');
     await dzRefrescar(f?.estudianteId);
     if (esSus && f) {
@@ -5191,6 +5245,7 @@ async function discEliminar(id) {
     // Si era una reincidencia, las faltas acumuladas vuelven a contar
     await Promise.all((f.relacionadas || []).map(rid => fsUpdate('faltas', rid, { reincidenciaId: null })));
     await fsDelete('faltas', id);
+    dzInvalidarSuspendidos();
     notif('🗑 Falta eliminada', 'info');
     await dzRefrescar(f.estudianteId);
   } catch (e) { notif('❌ No se pudo eliminar', 'error'); }
@@ -5274,7 +5329,7 @@ function dzRenderDireccion() {
         <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
           <div style="display:flex;gap:10px;align-items:center;min-width:200px;flex:0 0 auto;"><div class="dz-avatar">${_dzIniciales(f.nombre)}</div>
             <div><div class="dz-rn">${f.nombre}</div><div class="dz-rs">${f.grado} "${f.seccion}"</div></div></div>
-          <div style="flex:1;min-width:240px;">${dzHtmlCuenta(c, true)}</div>
+          <div style="flex:1;min-width:240px;">${dzHtmlCuenta(c, true)}${(() => { const hoy = _discISOHoy(); const it = F.filter(x => x.estudianteId === f.estudianteId).flatMap(x => x.intentosIngreso || []).filter(i => i.fechaISO === hoy); return it.length ? `<div style="margin-top:6px;font-size:12px;font-weight:700;color:#9b1c1c;">🚨 Intentó ingresar hoy a las ${it.map(i => i.hora).join(', ')}</div>` : ''; })()}</div>
           <button class="dz-btn dz-btn-l" onclick="dzIrExpediente('${f.estudianteId}')">Ver expediente</button>
         </div>`).join('') : '<div class="dz-empty" style="padding:18px;"><div class="s">✅ No hay estudiantes suspendidos en este momento.</div></div>'}
     </div>
@@ -5432,6 +5487,90 @@ function discHtmlPadre(docs) {
     }).join('')}
     <div style="font-size:10px;color:#888;">Puede solicitar copia de la boleta o del expediente completo en Dirección.</div>
   </div>`;
+}
+
+// ══ CONTROL DE INGRESO: ESTUDIANTES SUSPENDIDOS ══════════════════
+// Si un estudiante suspendido pasa su QR (o lo marcan a mano), NO se registra
+// como puntual ni tardanza: aparece un aviso grande para que el auxiliar no lo
+// deje ingresar o lo lleve a Dirección. El intento queda anotado en su expediente.
+let _dzSuspCache = null, _dzSuspCacheTs = 0;
+async function dzCargarSuspendidosHoy(forzar) {
+  if (!forzar && _dzSuspCache && Date.now() - _dzSuspCacheTs < 5 * 60 * 1000) return _dzSuspCache;
+  const todas = await fsQuery('faltas', FB.where('decisionTipo', '==', 'suspension'));
+  const hoy = _discISOHoy();
+  const mapa = new Map();
+  for (const g of _discAgruparPorEstudiante(todas)) {
+    const c = dzSuspensionActiva(g.faltas);
+    if (c && c.estado === 'en_curso' && c.fechas.includes(hoy)) {
+      mapa.set(g.id, { ...c, nombre: g.nombre, grado: g.grado, seccion: g.seccion, faltaId: c.ids[c.ids.length - 1] });
+    }
+  }
+  _dzSuspCache = mapa; _dzSuspCacheTs = Date.now();
+  return mapa;
+}
+function dzInvalidarSuspendidos() { _dzSuspCacheTs = 0; }
+async function dzSuspendidoHoy(estudianteId) {
+  // Si no hay conexión, no se bloquea la asistencia
+  try { return (await dzCargarSuspendidosHoy()).get(estudianteId) || null; } catch (e) { console.warn(e); return null; }
+}
+
+function dzAlertaSuspendido(est, c) {
+  let ov = document.getElementById('dzSuspOverlay');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'dzSuspOverlay'; document.body.appendChild(ov); }
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(35,10,55,.85);display:flex;align-items:center;justify-content:center;padding:16px;';
+  ov.innerHTML = `<div style="background:#fff;border-radius:22px;max-width:440px;width:100%;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5);text-align:center;">
+    <div style="background:linear-gradient(135deg,#5B3CC4,#C53030);color:#fff;padding:22px 18px;">
+      <div style="font-size:56px;line-height:1;">⛔</div>
+      <div style="font-size:25px;font-weight:900;letter-spacing:.5px;margin-top:8px;">ESTUDIANTE SUSPENDIDO</div>
+      <div style="font-size:13px;opacity:.9;margin-top:3px;">No se registra asistencia</div>
+    </div>
+    <div style="padding:18px;">
+      <div style="font-size:19px;font-weight:800;color:#222;">${est.nombre}</div>
+      <div style="font-size:13px;color:#666;margin-bottom:14px;">${est.grado} — Sección ${est.seccion}</div>
+      <div style="background:#F1EDFF;color:#4527a0;border-radius:12px;padding:11px;font-size:15px;font-weight:800;">⏳ ${_dzTituloCuenta(c)}
+        <div style="font-weight:600;font-size:13px;margin-top:3px;">Regresa a clases el ${_dzFechaLarga(c.regreso)}</div></div>
+      <div style="background:#FFF0F0;color:#9b1c1c;border-radius:12px;padding:11px;font-size:15px;font-weight:800;margin-top:10px;line-height:1.4;">🚫 No permitir el ingreso.<br>Llevar al estudiante a Dirección.</div>
+      <button onclick="dzCerrarAlertaSuspendido()" style="margin-top:14px;width:100%;padding:14px;border:none;border-radius:12px;background:#222;color:#fff;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;">Entendido</button>
+    </div></div>`;
+  dzSonidoAlerta();
+  try { if (navigator.vibrate) navigator.vibrate([300, 120, 300]); } catch (e) {}
+}
+function dzCerrarAlertaSuspendido() {
+  document.getElementById('dzSuspOverlay')?.remove();
+  setTimeout(() => document.getElementById('lectorInput')?.focus(), 100);
+}
+function dzSonidoAlerta() {
+  try {
+    const A = window.AudioContext || window.webkitAudioContext;
+    const ctx = new A();
+    [0, 0.35].forEach(t => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'square'; o.frequency.value = 880; g.gain.value = 0.15;
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.22);
+    });
+    setTimeout(() => ctx.close(), 1500);
+  } catch (e) {}
+}
+
+// Anota el intento de ingreso en la falta que originó la suspensión
+async function dzRegistrarIntento(c) {
+  try {
+    const f = await fsGet('faltas', c.faltaId);
+    if (!f) return;
+    const lista = Array.isArray(f.intentosIngreso) ? f.intentosIngreso : [];
+    const hoy = _discISOHoy(), hora = _dzHora();
+    const ult = lista[lista.length - 1];
+    if (ult && ult.fechaISO === hoy && ult.hora === hora) return; // mismo minuto: ya anotado
+    lista.push({ fechaISO: hoy, hora, por: sesion?.nombre || '', rol: sesion?.rol || '' });
+    await fsUpdate('faltas', c.faltaId, { intentosIngreso: lista.slice(-30) });
+  } catch (e) { console.warn(e); }
+}
+function _dzHtmlIntentos(f) {
+  const l = f.intentosIngreso || [];
+  if (!l.length) return '';
+  return `<div style="margin-top:8px;font-size:12.5px;padding:9px 11px;border-radius:10px;background:#FFF0F0;color:#9b1c1c;border:1px solid #fecaca;">
+    🚨 <b>Intentó ingresar estando suspendido (${l.length}):</b><br>${l.map(i => `${_discIsoADMY(i.fechaISO)} a las ${i.hora}${i.por ? ' — detectado por ' + i.por : ''}`).join('<br>')}</div>`;
 }
 
 // ══ MÓDULO PERMISOS AL BAÑO ══
