@@ -1,7 +1,8 @@
 // ══ SERVICE WORKER — AsistenciaQR ══
-// Cambia CACHE_VERSION cada vez que publiques cambios en index.html.
-// Así cada tablet detecta la versión nueva y muestra el aviso "Nueva versión disponible".
-const CACHE_VERSION = 'asistencia-v7'; // Versión 2026-12-10c
+// Ya NO hace falta cambiar CACHE_VERSION al subir un index.html nuevo: el index.html
+// revisa solo cada 3 minutos si hay una versión nueva y se recarga cuando es seguro.
+// Cambia CACHE_VERSION únicamente si modificas ESTE archivo (sw.js).
+const CACHE_VERSION = 'asistencia-v8'; // Versión 2026-12-11
 
 const ARCHIVOS_ESENCIALES = [
   './index.html',

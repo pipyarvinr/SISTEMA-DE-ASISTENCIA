@@ -464,7 +464,7 @@ tr.row-alerta{background:#ffe8e8;border-left:3px solid var(--rojo);}
       <div style="font-size:11px;color:#999;margin-bottom:4px;text-transform:uppercase;letter-spacing:1px;">⚡ Desarrollado por</div>
       <div style="font-size:15px;font-weight:800;color:#e8000d;">Yarvin RS</div>
       <div style="font-size:12px;color:#555;margin-top:3px;">Profesor de Innovación Pedagógica</div>
-      <div style="font-size:11px;color:#999;margin-top:8px;font-weight:700;">Versión 2026-12-10c</div>
+      <div style="font-size:11px;color:#999;margin-top:8px;font-weight:700;">Versión 2026-12-11</div>
     </div>
   </div>
 </div>
@@ -500,7 +500,7 @@ tr.row-alerta{background:#ffe8e8;border-left:3px solid var(--rojo);}
         <div style="font-size:9px;color:rgba(255,255,255,.35);margin-bottom:2px;">⚡ Desarrollado por</div>
         <div style="font-size:11px;font-weight:700;color:rgba(255,255,255,.6);">Yarvin RS</div>
         <div style="font-size:9px;color:rgba(255,255,255,.3);margin-top:1px;">Profesor de Innovación Pedagógica</div>
-        <div style="font-size:10px;color:rgba(255,255,255,.55);margin-top:6px;font-weight:700;">Versión 2026-12-10c</div>
+        <div style="font-size:10px;color:rgba(255,255,255,.55);margin-top:6px;font-weight:700;">Versión 2026-12-11</div>
       </div>
     </div>
   </aside>
@@ -1049,7 +1049,7 @@ tr.row-alerta{background:#ffe8e8;border-left:3px solid var(--rojo);}
                 <h2>Disciplina Escolar</h2>
                 <p>Registro de incidencias disciplinarias de la IE N.° 0148</p>
               </div>
-              <span class="dz-badge-dec">D.S. N.° 021-2026-MINEDU · Versión 2026-12-10c</span>
+              <span class="dz-badge-dec">D.S. N.° 021-2026-MINEDU · Versión 2026-12-11</span>
             </div>
           </div>
           <div class="dz-tabs" id="dzTabs"></div>
@@ -6053,5 +6053,178 @@ function evRenderChart(estudiantes, asistencia) {
 
 window.onload=init;
 </script>
+<!-- ══ TEMA NAVIDEÑO ══
+     Se activa solo del 1 de diciembre al 6 de enero. Cada equipo puede apagar la nieve
+     con el botón ❄️. Mientras el escáner está abierto, la nieve se oculta para no estorbar. -->
+<style>
+  .nav-snow{position:fixed;inset:0;pointer-events:none;z-index:100000;overflow:hidden;}
+  .nav-snow i{position:absolute;top:-24px;color:#fff;font-style:normal;user-select:none;
+    text-shadow:0 0 3px rgba(0,0,0,.35);animation:navCae linear infinite;will-change:transform;}
+  @keyframes navCae{to{transform:translate3d(var(--dx),110vh,0) rotate(360deg);}}
+  .nav-luces{position:fixed;left:0;right:0;top:0;height:16px;z-index:100001;pointer-events:none;
+    display:flex;justify-content:space-around;align-items:flex-start;}
+  .nav-luces::before{content:'';position:absolute;left:0;right:0;top:2px;height:2px;background:#1e5631;opacity:.8;}
+  .nav-luces b{position:relative;width:8px;height:11px;border-radius:50% 50% 50% 50% / 60% 60% 40% 40%;margin-top:3px;
+    animation:navBrilla 1.8s ease-in-out infinite;}
+  @keyframes navBrilla{0%,100%{opacity:1;box-shadow:0 0 8px 2px currentColor;}50%{opacity:.35;box-shadow:none;}}
+  .nav-toggle{position:fixed;right:14px;bottom:16px;z-index:9002;width:40px;height:40px;border-radius:50%;border:none;
+    background:rgba(255,255,255,.92);box-shadow:0 4px 14px rgba(0,0,0,.2);font-size:19px;cursor:pointer;}
+  @media (max-width:768px){.nav-toggle{bottom:calc(84px + env(safe-area-inset-bottom,0px));right:10px;width:36px;height:36px;font-size:17px;}}
+  .nav-saludo{position:relative;overflow:hidden;border-radius:18px;padding:18px 20px;margin-bottom:16px;color:#fff;
+    background:linear-gradient(135deg,#0f5132 0%,#157347 45%,#b02a37 100%);box-shadow:0 10px 28px rgba(15,81,50,.28);}
+  .nav-saludo::after{content:'❄ ❅ ❆ ❄ ❅';position:absolute;right:-6px;top:-4px;font-size:30px;letter-spacing:6px;opacity:.18;transform:rotate(-8deg);}
+  .nav-saludo .t{font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px;}
+  .nav-saludo .s{font-size:13px;opacity:.92;margin-top:4px;line-height:1.5;}
+  .nav-login{margin:-4px 0 14px;text-align:center;font-size:13px;font-weight:700;color:#157347;}
+  .nav-login span{display:inline-block;animation:navBalanceo 2.4s ease-in-out infinite;}
+  @keyframes navBalanceo{0%,100%{transform:rotate(-6deg);}50%{transform:rotate(6deg);}}
+  body:has(#scannerModal.open) .nav-snow{display:none;}
+  @media (prefers-reduced-motion:reduce){.nav-snow{display:none;}.nav-luces b,.nav-login span{animation:none;}}
+</style>
+<script>
+(function () {
+  const hoy = new Date(), mes = hoy.getMonth() + 1, dia = hoy.getDate();
+  if (!(mes === 12 || (mes === 1 && dia <= 6))) return; // solo en temporada navideña
+  const anioNuevo = mes === 12 ? hoy.getFullYear() + 1 : hoy.getFullYear();
+
+  // Guirnalda de luces en la parte superior
+  const luces = document.createElement('div');
+  luces.className = 'nav-luces';
+  const colores = ['#ff3b3b', '#ffd43b', '#2ecc71', '#4dabf7', '#ff922b'];
+  const n = Math.max(10, Math.round(window.innerWidth / 46));
+  for (let k = 0; k < n; k++) {
+    const b = document.createElement('b');
+    b.style.color = b.style.background = colores[k % colores.length];
+    b.style.animationDelay = (k % 5) * 0.32 + 's';
+    luces.appendChild(b);
+  }
+  document.body.appendChild(luces);
+
+  // Nieve (pocos copos y animación por CSS: no hace lento el escáner)
+  let nieve = null;
+  function crearNieve() {
+    nieve = document.createElement('div');
+    nieve.className = 'nav-snow';
+    const cant = window.innerWidth < 600 ? 18 : 30;
+    for (let k = 0; k < cant; k++) {
+      const c = document.createElement('i');
+      c.textContent = ['❄', '❅', '❆', '•'][k % 4];
+      c.style.left = Math.random() * 100 + 'vw';
+      c.style.fontSize = (8 + Math.random() * 12) + 'px';
+      c.style.opacity = (0.55 + Math.random() * 0.4).toFixed(2);
+      c.style.setProperty('--dx', (Math.random() * 80 - 40) + 'px');
+      c.style.animationDuration = (9 + Math.random() * 10) + 's';
+      c.style.animationDelay = (-Math.random() * 18) + 's';
+      nieve.appendChild(c);
+    }
+    document.body.appendChild(nieve);
+  }
+  let apagada = false;
+  try { apagada = localStorage.getItem('navidadNieveOff') === '1'; } catch (e) {}
+  if (!apagada) crearNieve();
+
+  const btn = document.createElement('button');
+  btn.className = 'nav-toggle';
+  btn.title = 'Activar o desactivar la nieve en este equipo';
+  btn.textContent = apagada ? '🎄' : '❄️';
+  btn.onclick = () => {
+    apagada = !apagada;
+    try { localStorage.setItem('navidadNieveOff', apagada ? '1' : '0'); } catch (e) {}
+    if (apagada) { nieve?.remove(); nieve = null; } else crearNieve();
+    btn.textContent = apagada ? '🎄' : '❄️';
+  };
+  document.body.appendChild(btn);
+
+  // Saludo en la pantalla de inicio de sesión
+  const card = document.querySelector('#loginScreen .login-card');
+  if (card && !document.getElementById('navLogin')) {
+    const l = document.createElement('div');
+    l.id = 'navLogin'; l.className = 'nav-login';
+    l.innerHTML = '<span>🎄</span> ¡Feliz Navidad y próspero ' + anioNuevo + '! <span>🎁</span>';
+    const h = card.querySelector('.login-logo');
+    if (h && h.parentNode) h.parentNode.insertBefore(l, h.nextSibling); else card.prepend(l);
+  }
+
+  // Tarjeta de saludo para las familias, en el Portal del Apoderado
+  const padre = document.getElementById('panel_padre');
+  if (padre && !document.getElementById('navSaludoPadres')) {
+    const s = document.createElement('div');
+    s.id = 'navSaludoPadres'; s.className = 'nav-saludo';
+    s.innerHTML = '<div class="t">🎄 ¡Feliz Navidad, querida familia!</div>' +
+      '<div class="s">La I.E. N.° 0148 "Maestro Víctor Raúl Haya de la Torre" les desea una Navidad llena de paz, ' +
+      'amor y unión familiar, y un próspero Año Nuevo ' + anioNuevo + '. ¡Gracias por acompañar a sus hijos en este año escolar! ⭐</div>';
+    padre.prepend(s);
+  }
+
+  // Árbol junto al título de cada panel
+  const titulo = document.getElementById('topbarTitle');
+  if (titulo) {
+    const poner = () => { if (!titulo.textContent.includes('🎄')) titulo.textContent = titulo.textContent + '\u00a0🎄'; };
+    poner();
+    new MutationObserver(poner).observe(titulo, { childList: true, characterData: true, subtree: true });
+  }
+})();
+</script>
+
+<!-- ══ ACTUALIZACIÓN AUTOMÁTICA ══
+     Cada 3 minutos (y al volver a la pantalla) se pregunta al servidor si el index.html cambió.
+     Solo se pide la "firma" del archivo (unos pocos bytes), no el archivo completo.
+     Si cambió, la página se recarga sola, pero NUNCA durante una sesión de asistencia activa,
+     con un formulario a medio llenar o con una ventana abierta: espera a que sea seguro. -->
+<script>
+(function () {
+  if (!/^https?:$/.test(location.protocol)) return; // abierto como archivo local: no aplica
+  const RUTA = location.pathname.endsWith('/') ? location.pathname + 'index.html' : location.pathname;
+  let base = null, pendiente = false, aviso = null;
+
+  async function firma() {
+    const r = await fetch(RUTA + '?_v=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+    if (!r.ok) return null;
+    return r.headers.get('etag') || r.headers.get('last-modified') || r.headers.get('content-length');
+  }
+  function esSeguro() {
+    if (typeof ventanaActiva !== 'undefined' && ventanaActiva) return 'sesion';
+    if (document.querySelector('.modal.open') || document.getElementById('dzSuspOverlay')) return 'ventana';
+    const a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value) return 'escribiendo';
+    const h = document.getElementById('discHechos');
+    if (h && h.value.trim()) return 'escribiendo';
+    return '';
+  }
+  function mostrarAviso(txt, color) {
+    if (!aviso) {
+      aviso = document.createElement('div');
+      aviso.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:20px;z-index:100003;padding:10px 16px;border-radius:12px;color:#fff;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:92vw;text-align:center;font-family:inherit;';
+      document.body.appendChild(aviso);
+    }
+    aviso.style.background = color;
+    aviso.textContent = txt;
+  }
+  function actualizar() {
+    const motivo = esSeguro();
+    if (motivo) {
+      if (motivo === 'sesion') mostrarAviso('🔄 Hay una versión nueva del sistema: se instalará sola al terminar la sesión de asistencia.', '#1565C0');
+      setTimeout(actualizar, 15000);
+      return;
+    }
+    mostrarAviso('🔄 Actualizando a la versión nueva…', '#2F855A');
+    setTimeout(() => location.reload(), 2000);
+  }
+  async function revisar() {
+    if (pendiente) return;
+    try {
+      const f = await firma();
+      if (!f) return;
+      if (base === null) { base = f; return; }
+      if (f !== base) { pendiente = true; actualizar(); }
+    } catch (e) { /* sin conexión: se intenta en la próxima revisión */ }
+  }
+  window._revisarActualizacion = revisar;
+  revisar();
+  setInterval(revisar, 3 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') revisar(); });
+})();
+</script>
+
 </body>
 </html>
